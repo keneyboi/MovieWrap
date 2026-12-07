@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace Template.Models;
+namespace Moviewrap.Models;
 
 /// <summary>Example domain model. Rename/replace with your theme's entities.</summary>
 public class SampleItem

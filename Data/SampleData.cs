@@ -1,6 +1,6 @@
-namespace Template.Data;
+namespace Moviewrap.Data;
 
-using Template.Models;
+using Moviewrap.Models;
 
 /// <summary>Static data built FROM the models (no database). Replace with theme content.</summary>
 public static class SampleData

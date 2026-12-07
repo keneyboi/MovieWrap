@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace Template.Models;
+namespace Moviewrap.Models;
 
 /// <summary>Bound to the EditForm on Contact.razor. Keep validation messages human.</summary>
 public class ContactForm
