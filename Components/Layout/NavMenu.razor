@@ -1,0 +1,25 @@
+@rendermode InteractiveServer
+
+<header class="border-b border-line bg-paper">
+    <nav class="mx-auto flex max-w-6xl items-center justify-between px-6 py-4" aria-label="Main">
+        <NavLink href="/" class="font-display text-xl">Project Name</NavLink>
+
+        <button class="md:hidden btn-outline px-3" @onclick="() => open = !open"
+                aria-expanded="@open" aria-controls="nav-links">
+            @(open ? "Close" : "Menu")
+        </button>
+
+        <ul id="nav-links"
+            class="@(open ? "flex" : "hidden") absolute left-0 right-0 top-16 flex-col gap-1 border-b border-line bg-paper px-6 py-4
+                   md:static md:flex md:flex-row md:gap-6 md:border-0 md:p-0">
+            <li><NavLink href="/" Match="NavLinkMatch.All" class="nav-link" ActiveClass="font-semibold underline underline-offset-4" @onclick="Close">Home</NavLink></li>
+            <li><NavLink href="/items" class="nav-link" ActiveClass="font-semibold underline underline-offset-4" @onclick="Close">Items</NavLink></li>
+            <li><NavLink href="/contact" class="nav-link" ActiveClass="font-semibold underline underline-offset-4" @onclick="Close">Contact</NavLink></li>
+        </ul>
+    </nav>
+</header>
+
+@code {
+    private bool open;
+    private void Close() => open = false;
+}

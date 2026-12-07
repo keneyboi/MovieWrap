@@ -1,0 +1,62 @@
+@page "/items"
+@rendermode InteractiveServer
+
+<PageTitle>Items - Project Name</PageTitle>
+
+<section class="mx-auto max-w-6xl px-6 py-12">
+    <h1 class="text-4xl">Items</h1>
+
+    <!-- Example interactivity: search + category filter + favorite toggle -->
+    <div class="mt-6 flex flex-col gap-3 sm:flex-row">
+        <div class="flex-1">
+            <label for="search" class="field-label">Search</label>
+            <input id="search" class="field" placeholder="Type to filter..." @bind="search" @bind:event="oninput" />
+        </div>
+        <div>
+            <label for="cat" class="field-label">Category</label>
+            <select id="cat" class="field" @bind="category">
+                <option value="">All</option>
+                @foreach (var c in Enum.GetValues<ItemCategory>())
+                {
+                    <option value="@c">@c</option>
+                }
+            </select>
+        </div>
+    </div>
+
+    @if (!Filtered.Any())
+    {
+        <p class="card mt-8 text-muted">No items match your filters.</p>
+    }
+    else
+    {
+        <div class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            @foreach (var item in Filtered)
+            {
+                <article class="card">
+                    <span class="badge">@item.Category</span>
+                    <h2 class="mt-2 text-lg">@item.Name</h2>
+                    <p class="mt-1 text-sm text-muted">@item.Description</p>
+                    <div class="mt-4 flex items-center justify-between">
+                        <span class="font-medium">@item.Price.ToString("C")</span>
+                        <button class="btn-outline" @onclick="() => Toggle(item)" aria-pressed="@item.IsFavorite">
+                            @(item.IsFavorite ? "Saved" : "Save")
+                        </button>
+                    </div>
+                </article>
+            }
+        </div>
+    }
+</section>
+
+@code {
+    private string search = "";
+    private string category = "";
+    private List<SampleItem> items = SampleData.Items;
+
+    private IEnumerable<SampleItem> Filtered => items.Where(i =>
+        (string.IsNullOrWhiteSpace(search) || i.Name.Contains(search, StringComparison.OrdinalIgnoreCase)) &&
+        (string.IsNullOrEmpty(category) || i.Category.ToString() == category));
+
+    private void Toggle(SampleItem item) => item.IsFavorite = !item.IsFavorite;
+}

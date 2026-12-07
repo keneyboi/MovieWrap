@@ -1,0 +1,23 @@
+@page "/"
+
+<PageTitle>Home - Project Name</PageTitle>
+
+<section class="mx-auto max-w-6xl px-6 py-20">
+    <h1 class="text-5xl leading-tight">Replace this with the project headline</h1>
+    <p class="mt-4 max-w-xl text-muted">Short, specific description of what the site is for.</p>
+    <a href="/items" class="btn mt-8">Browse items</a>
+</section>
+
+<section class="mx-auto max-w-6xl px-6">
+    <h2 class="text-2xl">Featured</h2>
+    <div class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        @foreach (var item in SampleData.Items.Take(3))
+        {
+            <article class="card reveal">
+                <span class="badge">@item.Category</span>
+                <h3 class="mt-2 text-lg">@item.Name</h3>
+                <p class="mt-1 text-sm text-muted">@item.Description</p>
+            </article>
+        }
+    </div>
+</section>

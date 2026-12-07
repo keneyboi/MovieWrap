@@ -1,0 +1,55 @@
+@page "/contact"
+@rendermode InteractiveServer
+
+<PageTitle>Contact - Project Name</PageTitle>
+
+<section class="mx-auto max-w-xl px-6 py-12">
+    <h1 class="text-4xl">Contact</h1>
+
+    @if (submitted)
+    {
+        <div class="card mt-6" role="status">
+            <p class="font-medium">Thanks, @form.Name. Your message was sent.</p>
+            <button class="btn-outline mt-4" @onclick="Reset">Send another</button>
+        </div>
+    }
+    else
+    {
+        <EditForm Model="form" OnValidSubmit="Submit" class="mt-6 space-y-4" novalidate>
+            <DataAnnotationsValidator />
+
+            <div>
+                <label for="name" class="field-label">Name</label>
+                <InputText id="name" class="field" @bind-Value="form.Name" />
+                <ValidationMessage For="() => form.Name" />
+            </div>
+            <div>
+                <label for="email" class="field-label">Email</label>
+                <InputText id="email" type="email" class="field" @bind-Value="form.Email" />
+                <ValidationMessage For="() => form.Email" />
+            </div>
+            <div>
+                <label for="msg" class="field-label">Message</label>
+                <InputTextArea id="msg" rows="5" class="field" @bind-Value="form.Message" />
+                <ValidationMessage For="() => form.Message" />
+            </div>
+
+            <button type="submit" class="btn" disabled="@sending">@(sending ? "Sending..." : "Send message")</button>
+        </EditForm>
+    }
+</section>
+
+@code {
+    private ContactForm form = new();
+    private bool sending, submitted;
+
+    private async Task Submit()
+    {
+        sending = true;
+        await Task.Delay(800); // simulate a request
+        sending = false;
+        submitted = true;
+    }
+
+    private void Reset() { form = new(); submitted = false; }
+}
