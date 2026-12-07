@@ -23,11 +23,14 @@
         <h1 class="text-2xl font-bold tracking-tight text-ink sm:text-3xl">Reviews &amp; Ratings</h1>
         <p class="mt-1 text-sm text-muted">Slide through your watched films, tap one to inspect its rating breakdown, and write a review.</p>
 
-        <div class="mt-6 mb-2">
-            <h2 class="text-ink-force text-sm font-semibold text-ink">
-                @(AuthState.IsAuthenticated ? "Your Watched Films" : "Featured Films")
-            </h2>
-        </div>
+        @if (!isLoading)
+        {
+            <div class="mt-6 mb-2">
+                <h2 class="text-ink-force text-sm font-semibold text-ink">
+                    @(AuthState.IsAuthenticated ? "Your Watched Films" : "Featured Films")
+                </h2>
+            </div>
+        }
     </div>
 
     @if (isLoading)
@@ -83,6 +86,8 @@
 </section>
 
 <section class="mx-auto max-w-6xl px-4 pb-10 sm:px-6">
+    @if (!isLoading)
+    {
     <div class="mt-2 grid gap-6 lg:grid-cols-12">
         <div class="lg:col-span-5 space-y-6">
             @if (selectedDetail is not null)
@@ -221,6 +226,7 @@
             </div>
         </div>
     </div>
+    }
 </section>
 
 @code {

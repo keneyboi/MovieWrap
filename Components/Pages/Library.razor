@@ -22,7 +22,28 @@
         }
     </div>
 
-    @if (!AuthState.IsAuthenticated || AuthState.CurrentUser is null)
+    @if (isLoading)
+    {
+        <div class="mt-6 grid gap-8 lg:grid-cols-12 animate-pulse">
+            <div class="lg:col-span-3 space-y-3">
+                <div class="h-10 w-full rounded-full bg-tint"></div>
+                <div class="h-10 w-full rounded-xl bg-tint"></div>
+                <div class="h-10 w-full rounded-xl bg-tint"></div>
+                <div class="h-10 w-full rounded-xl bg-tint"></div>
+            </div>
+            <div class="lg:col-span-9 grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4">
+                @for (var i = 0; i < 8; i++)
+                {
+                    <div>
+                        <div class="aspect-[2/3] w-full rounded-2xl bg-tint"></div>
+                        <div class="mt-2.5 h-4 w-3/4 rounded bg-tint"></div>
+                        <div class="mt-1.5 h-3 w-1/2 rounded bg-tint"></div>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+    else if (!AuthState.IsAuthenticated || AuthState.CurrentUser is null)
     {
         <div class="card mt-6 py-14 text-center">
             <h2 class="text-xl font-semibold">Sign in to view your library</h2>
@@ -598,7 +619,7 @@
     private string selectedGenre = string.Empty;
     private string searchQuery = string.Empty;
     private string sortBy = "recent";
-    private bool isLoading;
+    private bool isLoading = true;
 
     private bool isQuickEdit;
     private HashSet<Guid> selectedQuickIds = new();
@@ -622,6 +643,7 @@
         {
             await LoadLibraryAsync();
         }
+        isLoading = false;
     }
 
     private async Task LoadLibraryAsync()

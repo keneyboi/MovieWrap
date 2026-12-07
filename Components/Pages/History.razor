@@ -25,7 +25,26 @@
         }
     </div>
 
-    @if (!AuthState.IsAuthenticated || AuthState.CurrentUser is null)
+    @if (isLoading)
+    {
+        <ul class="mt-6 space-y-3 animate-pulse">
+            @for (var i = 0; i < 5; i++)
+            {
+                <li class="card flex items-center justify-between gap-4 p-4">
+                    <div class="flex flex-1 items-start gap-4">
+                        <div class="h-20 w-14 shrink-0 rounded-xl bg-tint"></div>
+                        <div class="flex-1 space-y-2 py-1">
+                            <div class="h-4 w-1/3 rounded bg-tint"></div>
+                            <div class="h-3 w-1/4 rounded bg-tint"></div>
+                            <div class="h-3 w-1/2 rounded bg-tint"></div>
+                        </div>
+                    </div>
+                    <div class="h-10 w-10 shrink-0 rounded-full bg-tint"></div>
+                </li>
+            }
+        </ul>
+    }
+    else if (!AuthState.IsAuthenticated || AuthState.CurrentUser is null)
     {
         <div class="card mt-8 py-12 text-center">
             <h2 class="text-xl font-semibold">Sign in to view your history</h2>
@@ -463,7 +482,7 @@
 @code {
     private List<HistoryEntry> entries = new();
     private string searchTerm = string.Empty;
-    private bool isLoading;
+    private bool isLoading = true;
     private bool isBusy;
     private string? statusMessage;
 
@@ -482,7 +501,6 @@
     {
         if (AuthState.IsAuthenticated && AuthState.CurrentUser is not null)
         {
-            isLoading = true;
             var histTask = Supabase.GetHistoryAsync(AuthState.CurrentUser.Id);
             var libTask = Supabase.GetLibraryAsync(AuthState.CurrentUser.Id);
             await Task.WhenAll(histTask, libTask);
@@ -494,8 +512,8 @@
                 if (!collectionOptions.Contains(colName, StringComparer.OrdinalIgnoreCase))
                     collectionOptions.Add(colName);
             }
-            isLoading = false;
         }
+        isLoading = false;
     }
 
     private IEnumerable<HistoryEntry> FilteredEntries =>
