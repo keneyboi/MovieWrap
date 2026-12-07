@@ -1,0 +1,315 @@
+@page "/auth"
+@page "/login"
+@page "/register"
+@rendermode InteractiveServer
+@inject SupabaseService Supabase
+@inject TmdbService Tmdb
+@inject AuthStateService AuthState
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+<PageTitle>@(isRegisterMode ? "Create Account" : "Sign In") — Moviewrap</PageTitle>
+
+<section class="mx-auto max-w-md px-4 py-12 sm:px-6 sm:py-16">
+    <div class="card p-6 sm:p-8">
+        <div class="mb-6 flex items-center justify-between">
+            <img src="images/logo-light.png" alt="Moviewraps" class="logo-light h-8 w-auto object-contain" />
+            <img src="images/logo-dark.png" alt="Moviewraps" class="logo-dark h-8 w-auto object-contain" />
+        </div>
+
+        <h1 class="text-2xl font-bold tracking-tight">
+            @(isRegisterMode ? "Create your account" : "Welcome back")
+        </h1>
+        <p class="mt-1 text-xs text-muted">
+            Curate personal film collections, track viewing history, and share community reviews.
+        </p>
+
+        <div class="my-6 flex rounded-full bg-tint p-1" role="tablist" aria-label="Authentication mode">
+            <button type="button"
+                    role="tab"
+                    aria-selected="@(!isRegisterMode)"
+                    class="min-h-10 flex-1 rounded-full text-xs font-semibold transition-all cursor-pointer @(!isRegisterMode ? "bg-surface text-ink shadow-xs" : "text-muted hover:text-ink")"
+                    @onclick="() => SwitchMode(false)">
+                Sign In
+            </button>
+            <button type="button"
+                    role="tab"
+                    aria-selected="@isRegisterMode"
+                    class="min-h-10 flex-1 rounded-full text-xs font-semibold transition-all cursor-pointer @(isRegisterMode ? "bg-surface text-ink shadow-xs" : "text-muted hover:text-ink")"
+                    @onclick="() => SwitchMode(true)">
+                Create Account
+            </button>
+        </div>
+
+        @if (!string.IsNullOrEmpty(errorMessage))
+        {
+            <div class="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700" role="alert">
+                @errorMessage
+            </div>
+        }
+
+        @if (!isRegisterMode)
+        {
+            <EditForm Model="loginForm" OnValidSubmit="HandleLoginAsync" FormName="LoginForm">
+                <DataAnnotationsValidator />
+                <div class="space-y-4">
+                    <div>
+                        <label for="login-email" class="field-label">Email Address</label>
+                        <InputText id="login-email" @bind-Value="loginForm.Email" class="field" placeholder="you@cinema.local" autocomplete="email" />
+                        <ValidationMessage For="() => loginForm.Email" />
+                    </div>
+
+                    <div>
+                        <label for="login-password" class="field-label">Password</label>
+                        <InputText id="login-password" type="password" @bind-Value="loginForm.Password" class="field" placeholder="Enter your password" autocomplete="current-password" />
+                        <ValidationMessage For="() => loginForm.Password" />
+                    </div>
+
+                    <button type="submit" class="btn w-full" disabled="@isSubmitting">
+                        @(isSubmitting ? "Signing in..." : "Sign In")
+                    </button>
+                </div>
+            </EditForm>
+        }
+        else
+        {
+            <EditForm Model="registerForm" OnValidSubmit="HandleRegisterAsync" FormName="RegisterForm">
+                <DataAnnotationsValidator />
+                <div class="space-y-4">
+                    <div>
+                        <label for="reg-name" class="field-label">Display Name</label>
+                        <InputText id="reg-name" @bind-Value="registerForm.DisplayName" class="field" placeholder="e.g. Akira Kurosawa" />
+                        <ValidationMessage For="() => registerForm.DisplayName" />
+                    </div>
+
+                    <div>
+                        <label for="reg-email" class="field-label">Email Address</label>
+                        <InputText id="reg-email" @bind-Value="registerForm.Email" class="field" placeholder="you@example.com" autocomplete="email" />
+                        <ValidationMessage For="() => registerForm.Email" />
+                    </div>
+
+                    <div class="grid gap-4 sm:grid-cols-2">
+                        <div>
+                            <label for="reg-pass" class="field-label">Password</label>
+                            <InputText id="reg-pass" type="password" @bind-Value="registerForm.Password" class="field" placeholder="Min. 6 characters" autocomplete="new-password" />
+                            <ValidationMessage For="() => registerForm.Password" />
+                        </div>
+                        <div>
+                            <label for="reg-confirm" class="field-label">Confirm Password</label>
+                            <InputText id="reg-confirm" type="password" @bind-Value="registerForm.ConfirmPassword" class="field" placeholder="Repeat password" autocomplete="new-password" />
+                            <ValidationMessage For="() => registerForm.ConfirmPassword" />
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn w-full" disabled="@isSubmitting">
+                        @(isSubmitting ? "Creating Account..." : "Register & Continue")
+                    </button>
+                </div>
+            </EditForm>
+        }
+    </div>
+</section>
+
+@if (showOnboarding && onboardingUser is not null)
+{
+    <div class="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 backdrop-blur-xs p-4" role="dialog" aria-modal="true" aria-labelledby="onboarding-title">
+        <div class="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-surface p-6 shadow-2xl sm:p-8">
+            <p class="text-xs font-semibold uppercase tracking-wider text-accent">Personalize Feed</p>
+            <h2 id="onboarding-title" class="mt-1 text-2xl font-bold text-ink">
+                Welcome, @onboardingUser.DisplayName
+            </h2>
+            <p class="mt-1 text-sm text-muted">
+                Pick a few genres or films you enjoy to tailor your Browse recommendations.
+            </p>
+
+            <div class="mt-6">
+                <p class="field-label">Genres</p>
+                <div class="mt-2 flex flex-wrap gap-2">
+                    @foreach (var g in onboardingGenres)
+                    {
+                        var selected = selectedGenreIds.Contains(g.Id);
+                        <button type="button"
+                                class="@(selected ? "pill-filter-active" : "pill-filter")"
+                                @onclick="() => ToggleGenre(g.Id)">
+                            @g.Name
+                        </button>
+                    }
+                </div>
+            </div>
+
+            @if (onboardingSampleMovies.Count > 0)
+            {
+                <div class="mt-6">
+                    <p class="field-label">Or pick films you admire</p>
+                    <div class="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                        @foreach (var movie in onboardingSampleMovies)
+                        {
+                            var picked = selectedMovieIds.Contains(movie.Id);
+                            <button type="button"
+                                    class="flex items-center gap-2.5 rounded-2xl border p-2 text-left transition-all cursor-pointer @(picked ? "border-ink bg-tint" : "border-line bg-paper hover:border-ink/40")"
+                                    @onclick="() => ToggleSampleMovie(movie)">
+                                @if (TmdbService.GetPosterUrl(movie.PosterPath, "w185") is string posterUrl)
+                                {
+                                    <img src="@posterUrl" alt="@movie.Title" class="h-14 w-10 shrink-0 rounded-lg object-cover" />
+                                }
+                                <div class="min-w-0">
+                                    <span class="block truncate text-xs font-semibold text-ink">@movie.Title</span>
+                                    <span class="block text-[11px] text-muted">@(movie.ReleaseYear?.ToString() ?? "—")</span>
+                                </div>
+                            </button>
+                        }
+                    </div>
+                </div>
+            }
+
+            <div class="mt-8 flex flex-col-reverse gap-3 border-t border-line pt-5 sm:flex-row sm:justify-between">
+                <button type="button" class="btn-outline" disabled="@isSavingOnboarding" @onclick="SkipOnboardingAsync">
+                    Skip for now
+                </button>
+                <button type="button" class="btn" disabled="@isSavingOnboarding" @onclick="SaveOnboardingAsync">
+                    @(isSavingOnboarding ? "Saving..." : $"Save Interests ({selectedGenreIds.Count})")
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private bool isRegisterMode;
+    private bool isSubmitting;
+    private bool isDark;
+    private string? errorMessage;
+
+    private LoginForm loginForm = new();
+    private RegisterForm registerForm = new();
+
+    private bool showOnboarding;
+    private bool isSavingOnboarding;
+    private UserAccount? onboardingUser;
+    private List<TmdbGenre> onboardingGenres = new();
+    private List<TmdbMovieSummary> onboardingSampleMovies = new();
+    private HashSet<int> selectedGenreIds = new();
+    private HashSet<int> selectedMovieIds = new();
+
+    protected override void OnInitialized()
+    {
+        var uri = Nav.Uri.ToLowerInvariant();
+        isRegisterMode = uri.EndsWith("/register");
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            isDark = await JS.InvokeAsync<bool>("kinoTheme.isDark");
+            StateHasChanged();
+        }
+    }
+
+    private void SwitchMode(bool register)
+    {
+        isRegisterMode = register;
+        errorMessage = null;
+    }
+
+    private async Task HandleLoginAsync()
+    {
+        isSubmitting = true;
+        errorMessage = null;
+
+        var (user, err) = await Supabase.LoginAsync(loginForm.Email, loginForm.Password);
+        isSubmitting = false;
+
+        if (user is null)
+        {
+            errorMessage = err ?? "Sign in failed.";
+            return;
+        }
+
+        AuthState.SignIn(user);
+
+        if (!user.HasCompletedOnboarding)
+        {
+            await OpenOnboardingAsync(user);
+            return;
+        }
+
+        Nav.NavigateTo("/");
+    }
+
+    private async Task HandleRegisterAsync()
+    {
+        isSubmitting = true;
+        errorMessage = null;
+
+        var (user, err) = await Supabase.RegisterAsync(registerForm.DisplayName, registerForm.Email, registerForm.Password);
+        isSubmitting = false;
+
+        if (user is null)
+        {
+            errorMessage = err ?? "Could not register account.";
+            return;
+        }
+
+        AuthState.SignIn(user);
+        await OpenOnboardingAsync(user);
+    }
+
+    private async Task OpenOnboardingAsync(UserAccount user)
+    {
+        onboardingUser = user;
+        selectedGenreIds.Clear();
+        selectedMovieIds.Clear();
+        onboardingGenres = await Tmdb.GetGenresAsync();
+        var popular = await Tmdb.GetPopularMoviesAsync();
+        onboardingSampleMovies = popular.Take(6).ToList();
+        showOnboarding = true;
+    }
+
+    private void ToggleGenre(int genreId)
+    {
+        if (!selectedGenreIds.Add(genreId))
+            selectedGenreIds.Remove(genreId);
+    }
+
+    private void ToggleSampleMovie(TmdbMovieSummary movie)
+    {
+        if (selectedMovieIds.Add(movie.Id))
+        {
+            foreach (var gid in movie.GenreIds)
+                selectedGenreIds.Add(gid);
+        }
+        else
+        {
+            selectedMovieIds.Remove(movie.Id);
+        }
+    }
+
+    private async Task SaveOnboardingAsync()
+    {
+        if (onboardingUser is null) return;
+        isSavingOnboarding = true;
+        var updated = await Supabase.CompleteOnboardingAsync(onboardingUser.Id, selectedGenreIds.ToList());
+        isSavingOnboarding = false;
+
+        if (updated is not null)
+            AuthState.UpdateUser(updated);
+
+        showOnboarding = false;
+        Nav.NavigateTo("/");
+    }
+
+    private async Task SkipOnboardingAsync()
+    {
+        if (onboardingUser is null) return;
+        isSavingOnboarding = true;
+        var updated = await Supabase.CompleteOnboardingAsync(onboardingUser.Id, new List<int>());
+        isSavingOnboarding = false;
+
+        if (updated is not null)
+            AuthState.UpdateUser(updated);
+
+        showOnboarding = false;
+        Nav.NavigateTo("/");
+    }
+}
