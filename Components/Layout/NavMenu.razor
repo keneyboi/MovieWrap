@@ -1,5 +1,6 @@
 @rendermode InteractiveServer
 @inject AuthStateService AuthState
+@inject SupabaseService Supabase
 @inject NavigationManager Nav
 @inject IJSRuntime JS
 @implements IDisposable
@@ -116,6 +117,18 @@
         if (firstRender)
         {
             isDark = await JS.InvokeAsync<bool>("kinoTheme.init");
+            if (!AuthState.IsAuthenticated)
+            {
+                var savedEmail = await JS.InvokeAsync<string?>("kinoSession.get");
+                if (!string.IsNullOrWhiteSpace(savedEmail))
+                {
+                    var user = await Supabase.GetUserByEmailAsync(savedEmail);
+                    if (user is not null)
+                    {
+                        AuthState.SignIn(user);
+                    }
+                }
+            }
             StateHasChanged();
         }
         await JS.InvokeVoidAsync("kinoNav.updateSlider");
@@ -129,9 +142,10 @@
     private void HandleAuthChanged() => InvokeAsync(StateHasChanged);
     private void Close() => open = false;
 
-    private void HandleSignOut()
+    private async Task HandleSignOut()
     {
         open = false;
+        await JS.InvokeVoidAsync("kinoSession.clear");
         AuthState.SignOut();
         Nav.NavigateTo("/auth");
     }

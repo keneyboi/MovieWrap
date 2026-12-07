@@ -144,6 +144,18 @@
             return document.documentElement.classList.contains("dark");
         }
     };
+    window.kinoSession = {
+        save: function (email) {
+            if (email) localStorage.setItem("kino-user-email", email);
+        },
+        get: function () {
+            return localStorage.getItem("kino-user-email");
+        },
+        clear: function () {
+            localStorage.removeItem("kino-user-email");
+        }
+    };
+
     window.kinoNav = {
         updateSlider: function () {
             var list = document.querySelector("[data-nav-list]");

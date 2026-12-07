@@ -227,6 +227,7 @@
         }
 
         AuthState.SignIn(user);
+        await JS.InvokeVoidAsync("kinoSession.save", user.Email);
 
         if (!user.HasCompletedOnboarding)
         {
@@ -252,6 +253,7 @@
         }
 
         AuthState.SignIn(user);
+        await JS.InvokeVoidAsync("kinoSession.save", user.Email);
         await OpenOnboardingAsync(user);
     }
 
