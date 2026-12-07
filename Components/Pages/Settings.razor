@@ -9,7 +9,32 @@
 <section class="mx-auto max-w-xl px-4 py-10 sm:px-6">
     <h1 class="text-center text-xl font-semibold text-ink">Settings</h1>
 
-    @if (!AuthState.IsAuthenticated || AuthState.CurrentUser is null)
+    @if (isLoading)
+    {
+        <div class="mt-6 space-y-6 animate-pulse">
+            <div class="flex flex-col items-center">
+                <div class="h-20 w-20 rounded-full bg-tint"></div>
+                <div class="mt-3 h-5 w-32 rounded bg-tint"></div>
+                <div class="mt-1.5 h-3 w-44 rounded bg-tint"></div>
+            </div>
+            <div class="h-16 w-full rounded-2xl bg-tint"></div>
+            <div class="card space-y-4">
+                <div class="h-3 w-20 rounded bg-tint"></div>
+                <div class="h-11 w-full rounded-xl bg-tint"></div>
+                <div class="h-11 w-full rounded-xl bg-tint"></div>
+            </div>
+            <div class="card space-y-3">
+                <div class="h-3 w-28 rounded bg-tint"></div>
+                <div class="flex flex-wrap gap-2">
+                    @for (var i = 0; i < 10; i++)
+                    {
+                        <div class="h-10 w-24 rounded-full bg-tint"></div>
+                    }
+                </div>
+            </div>
+        </div>
+    }
+    else if (!AuthState.IsAuthenticated || AuthState.CurrentUser is null)
     {
         <div class="card mt-8 py-12 text-center">
             <h2 class="text-lg font-semibold">Sign in to manage settings</h2>
@@ -46,28 +71,7 @@
             <div class="mt-5 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700" role="alert">@errorMessage</div>
         }
 
-        @if (isLoading)
-        {
-            <div class="mt-6 space-y-6 animate-pulse">
-                <div class="card space-y-4">
-                    <div class="h-3 w-20 rounded bg-tint"></div>
-                    <div class="h-11 w-full rounded-xl bg-tint"></div>
-                    <div class="h-11 w-full rounded-xl bg-tint"></div>
-                </div>
-                <div class="card space-y-3">
-                    <div class="h-3 w-28 rounded bg-tint"></div>
-                    <div class="flex flex-wrap gap-2">
-                        @for (var i = 0; i < 10; i++)
-                        {
-                            <div class="h-10 w-24 rounded-full bg-tint"></div>
-                        }
-                    </div>
-                </div>
-            </div>
-        }
-        else
-        {
-            <EditForm Model="form" OnValidSubmit="SaveSettingsAsync" FormName="SettingsForm" class="mt-6 space-y-6">
+        <EditForm Model="form" OnValidSubmit="SaveSettingsAsync" FormName="SettingsForm" class="mt-6 space-y-6">
             <DataAnnotationsValidator />
 
             <div class="card space-y-4">
@@ -113,7 +117,6 @@
                 @(isSaving ? "Saving..." : "Save Preferences")
             </button>
         </EditForm>
-        }
     }
 </section>
 
