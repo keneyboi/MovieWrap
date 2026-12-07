@@ -1,15 +1,20 @@
 @inherits LayoutComponentBase
 
-<a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:bg-surface focus:p-2">Skip to content</a>
+<a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-full focus:bg-ink focus:px-4 focus:py-2 focus:text-white">
+    Skip to content
+</a>
 
-<NavMenu />
+<div class="flex min-h-screen flex-col">
+    <NavMenu />
 
-<main id="main">
-    @Body
-</main>
+    <main id="main" class="flex-1">
+        @Body
+    </main>
 
-<footer class="mt-24 border-t border-line">
-    <div class="mx-auto max-w-6xl px-6 py-8 text-sm text-muted">
-        &copy; @DateTime.Now.Year Project Name
-    </div>
-</footer>
+    <footer class="mt-16 border-t border-line bg-surface/70">
+        <div class="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-6 text-xs text-muted sm:flex-row sm:items-center sm:justify-between sm:px-6">
+            <span class="font-medium text-ink">Moviewrap</span>
+            <span>TMDB Film Catalog &middot; Supabase Ledger &middot; &copy; @DateTime.Now.Year</span>
+        </div>
+    </footer>
+</div>

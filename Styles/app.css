@@ -1,37 +1,46 @@
 @import "tailwindcss";
 @source "../Components/**/*.razor";
 
-/* ====================================================================
-   DESIGN TOKENS  -  EDIT THESE FIRST FOR EACH NEW THEME
-   Every --color-* becomes a utility: bg-paper, text-ink, border-line...
-   ==================================================================== */
-@theme {
-    --color-paper: #fafaf7;      /* page background */
-    --color-surface: #ffffff;    /* cards / panels */
-    --color-ink: #1a1a1a;        /* main text */
-    --color-muted: #6b6b66;      /* secondary text */
-    --color-line: #e3e3dd;       /* borders / dividers */
-    --color-brand: #1a1a1a;      /* primary action */
-    --color-brand-hover: #000000;
-    --color-accent: #c2410c;     /* highlights */
-
-    --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    --font-display: Georgia, "Times New Roman", serif;
-}
-
-/* ---- Local font example (works offline). Put the file in wwwroot/fonts ----
 @font-face {
-    font-family: "MyFont";
-    src: url("../fonts/MyFont.woff2") format("woff2");
+    font-family: "OV Soge";
+    src: url("../fonts/OVSoge-Regular.otf") format("opentype");
+    font-weight: 400;
+    font-style: normal;
     font-display: swap;
 }
-then set --font-display: "MyFont", Georgia, serif; above.
--------------------------------------------------------------------------- */
+
+@font-face {
+    font-family: "OV Soge";
+    src: url("../fonts/OVSoge-SemiBold.otf") format("opentype");
+    font-weight: 600 700;
+    font-style: normal;
+    font-display: swap;
+}
+
+@theme {
+    --color-paper: #EEEDEA;
+    --color-surface: #ffffff;
+    --color-ink: #141518;
+    --color-muted: #5a5652;
+    --color-line: #e0dad6;
+    --color-brand: #BF0811;
+    --color-brand-hover: #9e060e;
+    --color-accent: #BF0811;
+    --color-accent-hover: #9e060e;
+    --color-tint: #e2e0da;
+
+    --font-sans: "Helvetica Neue", Helvetica, Arial, sans-serif;
+    --font-display: "OV Soge", "OVSoge", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
 
 @layer base {
     html { scroll-behavior: smooth; }
-    body { @apply bg-paper text-ink font-sans antialiased; }
-    h1, h2, h3 { font-family: var(--font-display); }
+    body { @apply bg-paper text-ink font-sans antialiased overflow-x-hidden; }
+    h1, h2, h3 { font-family: var(--font-display); font-weight: 600; letter-spacing: -0.02em; }
+    html:not(.dark) h1:not(.text-white),
+    html:not(.dark) h2:not(.text-white),
+    html:not(.dark) h3:not(.text-white) { color: #BF0811 !important; }
     :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
     @media (prefers-reduced-motion: reduce) {
         html { scroll-behavior: auto; }
@@ -39,34 +48,203 @@ then set --font-display: "MyFont", Georgia, serif; above.
     }
 }
 
-/* Shared component classes - reuse these instead of long class strings */
 @layer components {
     .btn {
-        @apply inline-flex min-h-11 items-center justify-center px-5 py-2 font-medium
-               bg-brand text-paper transition-colors hover:bg-brand-hover
+        @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 py-2 text-sm font-medium
+               bg-brand text-white transition-all hover:bg-brand-hover cursor-pointer
                disabled:opacity-50 disabled:cursor-not-allowed;
     }
-    /* NOTE: in Tailwind v4 you can't @apply a custom class, so btn-outline repeats the base styles */
+    .btn-accent {
+        @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 py-2 text-sm font-medium
+               bg-accent text-white transition-all hover:bg-accent-hover cursor-pointer
+               disabled:opacity-50 disabled:cursor-not-allowed;
+    }
     .btn-outline {
-        @apply inline-flex min-h-11 items-center justify-center px-5 py-2 font-medium
-               bg-transparent text-ink border border-ink transition-colors hover:bg-ink hover:text-paper
+        @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-medium
+               bg-surface text-ink border border-line shadow-xs transition-all hover:border-ink/30 hover:bg-tint/60 cursor-pointer
                disabled:opacity-50 disabled:cursor-not-allowed;
     }
-    .field-label { @apply block text-sm font-medium mb-1; }
-    .field {
-        @apply block w-full min-h-11 border border-line bg-surface px-3 py-2 text-ink
-               placeholder:text-muted;
+    .btn-ghost {
+        @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-3.5 py-2 text-sm font-medium
+               text-muted hover:text-ink hover:bg-tint transition-colors cursor-pointer;
     }
-    .field-error { @apply mt-1 text-sm text-red-700; }
-    .card { @apply border border-line bg-surface p-5; }
-    .badge { @apply inline-block border border-line px-2 py-0.5 text-xs uppercase tracking-wide text-muted; }
+    .icon-btn {
+        @apply inline-flex h-11 w-11 items-center justify-center rounded-full border border-line bg-surface
+               text-ink shadow-xs transition-all hover:bg-tint cursor-pointer;
+    }
+    .field-label { @apply block text-xs font-medium text-muted mb-1.5; }
+    .field {
+        @apply block w-full min-h-11 rounded-xl border border-line bg-surface px-4 py-2 text-sm text-ink
+               placeholder:text-muted/80 focus:border-ink/40 focus:outline-none;
+    }
+    select.field,
+    .select-pill {
+        appearance: none;
+        -webkit-appearance: none;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%236e7179' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+        background-repeat: no-repeat;
+        background-position: right 0.85rem center;
+        padding-right: 2.25rem;
+    }
+    .field-error { @apply mt-1 text-xs text-red-600 font-medium; }
+    .card {
+        @apply rounded-2xl border border-line/70 bg-surface text-ink p-5 shadow-[0_4px_20px_rgba(0,0,0,0.035)];
+    }
+    .badge {
+        @apply inline-flex items-center rounded-full bg-tint px-3 py-1 text-xs font-medium text-muted;
+    }
+    .badge-active {
+        @apply inline-flex items-center rounded-full bg-ink px-3 py-1 text-xs font-medium text-white;
+    }
+    .pill-filter {
+        @apply inline-flex min-h-11 items-center rounded-full border border-line bg-surface px-4 py-1.5 text-xs font-medium
+               text-muted transition-all hover:text-ink hover:border-ink/30 cursor-pointer;
+    }
+    .pill-filter-active {
+        @apply inline-flex min-h-11 items-center rounded-full bg-ink px-4 py-1.5 text-xs font-medium
+               text-white shadow-xs cursor-pointer;
+    }
+    .nav-link {
+        @apply relative z-10 inline-flex min-h-11 items-center gap-2 rounded-full px-3.5 text-sm font-medium text-muted transition-colors hover:text-ink;
+    }
+    .nav-link-active {
+        @apply text-ink font-semibold bg-surface shadow-xs border border-line/80 md:bg-transparent md:shadow-none md:border-transparent;
+    }
 }
 
-/* Scroll-reveal (works with wwwroot/js/site.js; content stays visible if JS fails) */
-.reveal-init { opacity: 0; transform: translateY(12px); }
-.reveal { transition: opacity .5s ease, transform .5s ease; }
-.in-view { opacity: 1; transform: none; }
+.invalid { outline: 2px solid #dc2626; }
+.validation-message { @apply mt-1 text-xs text-red-600 font-medium; }
 
-/* Valid/invalid states from Blazor's EditForm */
-.invalid { outline: 2px solid #b91c1c; }
-.validation-message { @apply mt-1 text-sm text-red-700; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+.carousel-card .carousel-poster {
+    transition: transform 0.28s ease, box-shadow 0.28s ease;
+}
+.carousel-card.is-centered .carousel-poster {
+    transform: scale(1.06);
+    box-shadow: 0 14px 30px rgba(0, 0, 0, 0.14);
+}
+.carousel-card .carousel-title {
+    opacity: 0;
+    transform: translateY(6px);
+    transition: opacity 0.28s ease, transform 0.28s ease;
+}
+.carousel-card.is-centered .carousel-title {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+@keyframes blob-drift-1 {
+    0%, 100% { transform: translate(0, 0) scale(1); }
+    33% { transform: translate(60px, 40px) scale(1.1); }
+    66% { transform: translate(-35px, 70px) scale(0.95); }
+}
+@keyframes blob-drift-2 {
+    0%, 100% { transform: translate(0, 0) scale(1); }
+    33% { transform: translate(-70px, -35px) scale(1.08); }
+    66% { transform: translate(-25px, 55px) scale(0.92); }
+}
+@keyframes blob-drift-3 {
+    0%, 100% { transform: translate(0, 0) scale(1); }
+    33% { transform: translate(50px, -60px) scale(1.12); }
+    66% { transform: translate(-55px, -20px) scale(0.96); }
+}
+.blob-1 { animation: blob-drift-1 7s ease-in-out infinite; }
+.blob-2 { animation: blob-drift-2 8.5s ease-in-out infinite; }
+.blob-3 { animation: blob-drift-3 10s ease-in-out infinite; }
+
+@keyframes modal-pop {
+    from { opacity: 0; transform: scale(0.96) translateY(10px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+}
+.modal-enter {
+    animation: modal-pop 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+html:not(.dark) [role="tab"][aria-selected="true"] {
+    background-color: #BF0811 !important;
+    color: #ffffff !important;
+}
+
+html:not(.dark) footer {
+    background-color: #BF0811;
+    color: #ffffff;
+    border-color: transparent;
+}
+html:not(.dark) footer span {
+    color: #ffffff;
+}
+
+html:not(.dark) [role="dialog"] h2 {
+    color: #141518 !important;
+}
+
+html:not(.dark) .text-ink-force {
+    color: #141518 !important;
+}
+
+html:not(.dark) .trailer-play-btn,
+html:not(.dark) .write-review-btn {
+    background-color: #BF0811 !important;
+    color: #ffffff !important;
+}
+
+/* Dark Mode Token Overrides */
+html.dark {
+    --color-paper: #0d0e11;
+    --color-surface: #16181d;
+    --color-ink: #f3f4f6;
+    --color-muted: #9ca3af;
+    --color-line: #272a33;
+    --color-brand: #f3f4f6;
+    --color-brand-hover: #e5e7eb;
+    --color-accent: #f3f4f6;
+    --color-accent-hover: #e5e7eb;
+    --color-tint: #20232b;
+    color-scheme: dark;
+}
+
+html.dark .btn,
+html.dark .btn-accent {
+    color: #0d0e11;
+}
+
+html.dark .bg-ink.text-white,
+html.dark .bg-accent.text-white {
+    color: #141518 !important;
+}
+
+html.dark .saved-badge {
+    background-color: rgba(20, 21, 24, 0.9);
+    color: #ffffff;
+}
+
+html.dark .logo-light { display: none; }
+html:not(.dark) .logo-dark { display: none; }
+
+html.dark .pass-card {
+    color: #141518 !important;
+}
+html.dark .pass-card a {
+    background-color: rgba(20, 21, 24, 0.12);
+    color: #141518 !important;
+}
+
+html.dark .pill-filter-active,
+html.dark .badge-active {
+    color: #0d0e11;
+}
+
+html.dark .bg-white\/75,
+html.dark .bg-white\/70,
+html.dark .bg-white\/80 {
+    background-color: rgba(22, 24, 29, 0.78) !important;
+    border-color: rgba(255, 255, 255, 0.1) !important;
+}
+
+html.dark .bg-white {
+    background-color: #1f222a;
+    color: #f3f4f6;
+    border-color: rgba(255, 255, 255, 0.14);
+}

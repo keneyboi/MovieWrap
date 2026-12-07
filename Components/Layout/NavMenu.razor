@@ -1,25 +1,140 @@
 @rendermode InteractiveServer
+@inject AuthStateService AuthState
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+@implements IDisposable
 
-<header class="border-b border-line bg-paper">
-    <nav class="mx-auto flex max-w-6xl items-center justify-between px-6 py-4" aria-label="Main">
-        <NavLink href="/" class="font-display text-xl">Project Name</NavLink>
+<header class="sticky top-3 z-40 px-4 sm:px-6">
+    <nav class="mx-auto flex max-w-6xl items-center justify-between gap-4 rounded-full border border-black/10 bg-white/75 px-5 py-2 shadow-[0_8px_30px_rgba(0,0,0,0.08)] backdrop-blur-md" aria-label="Main navigation">
+        <NavLink href="/" class="flex items-center no-underline" aria-label="Moviewrap Home">
+            <img src="@(isDark ? "images/logo-dark.png" : "images/logo-light.png")"
+                 alt="Moviewrap"
+                 class="h-8 w-auto object-contain sm:h-9" />
+        </NavLink>
 
-        <button class="md:hidden btn-outline px-3" @onclick="() => open = !open"
-                aria-expanded="@open" aria-controls="nav-links">
-            @(open ? "Close" : "Menu")
+        <button type="button"
+                class="icon-btn md:hidden"
+                @onclick="() => open = !open"
+                aria-expanded="@open"
+                aria-controls="nav-links"
+                aria-label="Toggle navigation menu">
+            @if (open)
+            {
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path d="M18 6L6 18M6 6l12 12" />
+                </svg>
+            }
+            else
+            {
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path d="M4 7h16M4 12h16M4 17h16" />
+                </svg>
+            }
         </button>
 
-        <ul id="nav-links"
-            class="@(open ? "flex" : "hidden") absolute left-0 right-0 top-16 flex-col gap-1 border-b border-line bg-paper px-6 py-4
-                   md:static md:flex md:flex-row md:gap-6 md:border-0 md:p-0">
-            <li><NavLink href="/" Match="NavLinkMatch.All" class="nav-link" ActiveClass="font-semibold underline underline-offset-4" @onclick="Close">Home</NavLink></li>
-            <li><NavLink href="/items" class="nav-link" ActiveClass="font-semibold underline underline-offset-4" @onclick="Close">Items</NavLink></li>
-            <li><NavLink href="/contact" class="nav-link" ActiveClass="font-semibold underline underline-offset-4" @onclick="Close">Contact</NavLink></li>
-        </ul>
+        <div id="nav-links"
+             class="@(open ? "flex" : "hidden") absolute left-4 right-4 top-16 flex-col gap-2 rounded-2xl border border-line bg-surface p-4 shadow-lg md:static md:flex md:flex-row md:items-center md:gap-2 md:border-0 md:bg-transparent md:p-0 md:shadow-none">
+            <ul data-nav-list class="relative flex flex-col gap-1 md:flex-row md:items-center md:gap-1">
+                <span data-nav-slider
+                      aria-hidden="true"
+                      class="pointer-events-none absolute left-0 top-0 hidden h-11 rounded-full border border-line/80 bg-surface shadow-xs transition-all duration-300 ease-out md:block"
+                      style="opacity: 0;"></span>
+                <li>
+                    <NavLink href="/" Match="NavLinkMatch.All" class="nav-link" ActiveClass="nav-link-active" @onclick="Close">
+                        Browse
+                    </NavLink>
+                </li>
+                <li>
+                    <NavLink href="/library" class="nav-link" ActiveClass="nav-link-active" @onclick="Close">
+                        Library
+                    </NavLink>
+                </li>
+                <li>
+                    <NavLink href="/history" class="nav-link" ActiveClass="nav-link-active" @onclick="Close">
+                        History
+                    </NavLink>
+                </li>
+                <li>
+                    <NavLink href="/reviews" class="nav-link" ActiveClass="nav-link-active" @onclick="Close">
+                        Reviews
+                    </NavLink>
+                </li>
+            </ul>
+
+            <div class="mt-2 flex flex-col gap-2 border-t border-line pt-3 md:mt-0 md:ml-3 md:flex-row md:items-center md:border-t-0 md:border-l md:pl-4 md:pt-0">
+                <button type="button"
+                        class="icon-btn h-9 w-9 shrink-0"
+                        @onclick="ToggleThemeAsync"
+                        aria-label="@(isDark ? "Switch to light mode" : "Switch to dark mode")"
+                        title="@(isDark ? "Light mode" : "Dark mode")">
+                    @if (isDark)
+                    {
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                            <circle cx="12" cy="12" r="4" />
+                            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+                        </svg>
+                    }
+                    else
+                    {
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+                        </svg>
+                    }
+                </button>
+
+                @if (AuthState.IsAuthenticated && AuthState.CurrentUser is not null)
+                {
+                    <NavLink href="/settings" class="inline-flex items-center gap-2 rounded-full bg-surface border border-line px-3 py-1.5 text-xs font-medium text-ink shadow-2xs" @onclick="Close">
+                        <span class="flex h-6 w-6 items-center justify-center rounded-full bg-ink text-[11px] font-semibold text-white">
+                            @AuthState.CurrentUser.DisplayName[0].ToString().ToUpperInvariant()
+                        </span>
+                        <span>@AuthState.CurrentUser.DisplayName</span>
+                    </NavLink>
+                    <button type="button" class="btn-ghost text-xs" @onclick="HandleSignOut">
+                        Sign Out
+                    </button>
+                }
+                else
+                {
+                    <NavLink href="/login" class="btn-outline px-4 py-1.5 text-xs" @onclick="Close">
+                        Sign In
+                    </NavLink>
+                }
+            </div>
+        </div>
     </nav>
 </header>
 
 @code {
     private bool open;
+    private bool isDark;
+
+    protected override void OnInitialized() => AuthState.OnChange += HandleAuthChanged;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            isDark = await JS.InvokeAsync<bool>("kinoTheme.init");
+            StateHasChanged();
+        }
+        await JS.InvokeVoidAsync("kinoNav.updateSlider");
+    }
+
+    private async Task ToggleThemeAsync()
+    {
+        isDark = await JS.InvokeAsync<bool>("kinoTheme.toggle");
+    }
+
+    private void HandleAuthChanged() => InvokeAsync(StateHasChanged);
     private void Close() => open = false;
+
+    private void HandleSignOut()
+    {
+        open = false;
+        AuthState.SignOut();
+        Nav.NavigateTo("/auth");
+    }
+
+    public void Dispose() => AuthState.OnChange -= HandleAuthChanged;
 }
