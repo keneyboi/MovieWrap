@@ -1,23 +1,845 @@
 @page "/"
+@page "/browse"
+@rendermode InteractiveServer
+@inject TmdbService Tmdb
+@inject SupabaseService Supabase
+@inject AuthStateService AuthState
+@inject NavigationManager Nav
+@inject IJSRuntime JS
 
-<PageTitle>Home - Project Name</PageTitle>
+<PageTitle>Browse — Moviewrap</PageTitle>
 
-<section class="mx-auto max-w-6xl px-6 py-20">
-    <h1 class="text-5xl leading-tight">Replace this with the project headline</h1>
-    <p class="mt-4 max-w-xl text-muted">Short, specific description of what the site is for.</p>
-    <a href="/items" class="btn mt-8">Browse items</a>
-</section>
-
-<section class="mx-auto max-w-6xl px-6">
-    <h2 class="text-2xl">Featured</h2>
-    <div class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        @foreach (var item in SampleData.Items.Take(3))
-        {
-            <article class="card reveal">
-                <span class="badge">@item.Category</span>
-                <h3 class="mt-2 text-lg">@item.Name</h3>
-                <p class="mt-1 text-sm text-muted">@item.Description</p>
-            </article>
-        }
+@if (featuredMovie is not null)
+{
+    <div class="pointer-events-none fixed inset-0 -z-10 overflow-hidden" aria-hidden="true">
+        <div class="blob-1 absolute -left-24 -top-24 h-[34rem] w-[34rem] rounded-full blur-3xl transition-all duration-700" style="background: radial-gradient(circle, @pageBlobs[0] 0%, transparent 70%);"></div>
+        <div class="blob-2 absolute right-[-6rem] top-1/4 h-[36rem] w-[36rem] rounded-full blur-3xl transition-all duration-700" style="background: radial-gradient(circle, @pageBlobs[1] 0%, transparent 70%);"></div>
+        <div class="blob-3 absolute bottom-[-6rem] left-1/3 h-[34rem] w-[34rem] rounded-full blur-3xl transition-all duration-700" style="background: radial-gradient(circle, @pageBlobs[2] 0%, transparent 70%);"></div>
+        <div class="absolute inset-0 bg-paper/40 backdrop-blur-md"></div>
     </div>
+}
+
+@if (featuredMovie is not null)
+{
+    <section class="relative -mt-16 h-[66vh] min-h-[420px] max-h-[68vh] w-full overflow-hidden">
+        <button type="button"
+                class="group relative block h-full w-full text-right cursor-pointer"
+                @onclick="() => OpenDetailAsync(featuredMovie.Id)">
+            @if (TmdbService.GetPosterUrl(featuredMovie.BackdropPath ?? featuredMovie.PosterPath, "w1280") is string bannerImg)
+            {
+                <img src="@bannerImg"
+                     alt="@featuredMovie.Title"
+                     class="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]" />
+            }
+
+            <div class="pointer-events-none absolute inset-x-0 bottom-0 h-56 bg-gradient-to-t from-paper via-paper/65 to-transparent backdrop-blur-md"
+                 style="-webkit-mask-image: linear-gradient(to top, black 25%, transparent 100%); mask-image: linear-gradient(to top, black 25%, transparent 100%);"></div>
+
+            <div class="relative z-10 mx-auto flex h-full max-w-6xl items-end justify-end px-4 pb-24 sm:px-6 sm:pb-28">
+                <div class="max-w-xl drop-shadow-[0_2px_14px_rgba(0,0,0,0.65)]">
+                    <p class="text-[11px] font-semibold uppercase tracking-[0.2em] text-white/85">
+                        @(isUserFeatured ? "Your Latest Review" : "Featured Film")
+                    </p>
+                    <h1 class="mt-1 text-3xl font-bold tracking-tight text-white sm:text-5xl">
+                        @featuredMovie.Title
+                    </h1>
+                    <p class="mt-1 text-xs font-medium text-white/80">
+                        @(featuredMovie.ReleaseYear?.ToString() ?? "—") &middot; @featuredMovie.Director
+                    </p>
+                </div>
+            </div>
+        </button>
+    </section>
+}
+else
+{
+    <h1 class="sr-only">Browse Films</h1>
+}
+
+<section class="relative z-20 mx-auto max-w-6xl px-4 pb-4 sm:px-6 @(featuredMovie is not null ? "-mt-16" : "pt-6")">
+    <form class="flex flex-col gap-3 rounded-2xl border border-black/10 bg-white/80 p-2 shadow-[0_8px_30px_rgba(0,0,0,0.08)] backdrop-blur-md sm:flex-row sm:items-center"
+          @onsubmit="ApplyFiltersAsync" @onsubmit:preventDefault>
+        <div class="flex flex-1 items-center gap-2.5 px-3">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="shrink-0 text-muted" aria-hidden="true">
+                <circle cx="11" cy="11" r="7" />
+                <path d="M20 20l-3.5-3.5" />
+            </svg>
+            <label for="catalog-search" class="sr-only">Search films</label>
+            <input id="catalog-search"
+                   type="search"
+                   class="w-full bg-transparent py-2.5 text-sm text-ink placeholder:text-muted focus:outline-none"
+                   placeholder="Search here..."
+                   @bind="searchQuery"
+                   @bind:event="oninput" />
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 border-t border-line pt-2 sm:border-t-0 sm:border-l sm:pl-3 sm:pt-0">
+            <label for="filter-genre" class="sr-only">Genre</label>
+            <select id="filter-genre" class="select-pill min-h-10 rounded-full bg-tint px-4 py-2 text-xs font-medium text-ink focus:outline-none cursor-pointer"
+                    @bind="selectedGenreId" @bind:after="ApplyFiltersAsync">
+                <option value="0">All Genres</option>
+                @foreach (var g in genres)
+                {
+                    <option value="@g.Id">@g.Name</option>
+                }
+            </select>
+
+            <label for="filter-decade" class="sr-only">Decade</label>
+            <select id="filter-decade" class="select-pill min-h-10 rounded-full bg-tint px-4 py-2 text-xs font-medium text-ink focus:outline-none cursor-pointer"
+                    @bind="selectedDecade" @bind:after="ApplyFiltersAsync">
+                <option value="0">All Eras</option>
+                <option value="2020">2020s</option>
+                <option value="2010">2010s</option>
+                <option value="2000">2000s</option>
+                <option value="1990">1990s</option>
+                <option value="1980">1980s</option>
+                <option value="1970">1970s</option>
+            </select>
+
+            <button type="submit" class="btn min-h-10 px-4 py-1.5 text-xs">Search</button>
+        </div>
+    </form>
+
+    @if (!string.IsNullOrWhiteSpace(searchQuery) || selectedGenreId > 0 || selectedDecade > 0)
+    {
+        <div class="mt-3 flex justify-end">
+            <button type="button" class="btn-ghost text-xs" @onclick="ResetFiltersAsync">
+                Reset filters
+            </button>
+        </div>
+    }
 </section>
+
+@if (AuthState.IsAuthenticated && recommendedMovies.Count > 0 && string.IsNullOrWhiteSpace(searchQuery))
+{
+    <section class="mx-auto max-w-6xl px-4 py-4 sm:px-6" aria-label="Recommended for you">
+        <div class="mb-3 flex items-center justify-between">
+            <h2 class="text-base font-semibold text-ink">Recommended For You</h2>
+            <NavLink href="/settings" class="text-xs font-medium text-accent hover:underline">Tune interests</NavLink>
+        </div>
+
+        <div class="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-5">
+            @foreach (var movie in recommendedMovies.Take(5))
+            {
+                <button type="button"
+                        class="group flex flex-col text-left transition-transform duration-200 hover:-translate-y-1 cursor-pointer"
+                        @onclick="() => OpenDetailAsync(movie.Id)">
+                    <div class="aspect-[2/3] w-full overflow-hidden rounded-2xl bg-tint shadow-[0_6px_20px_rgba(0,0,0,0.08)]">
+                        @if (TmdbService.GetPosterUrl(movie.PosterPath) is string posterUrl)
+                        {
+                            <img src="@posterUrl" alt="@movie.Title" class="h-full w-full object-cover" loading="lazy" />
+                        }
+                        else
+                        {
+                            <div class="flex h-full w-full items-end bg-ink p-4 text-sm font-semibold text-white">@movie.Title</div>
+                        }
+                    </div>
+                    <p class="mt-2.5 truncate text-xs font-semibold text-ink">@movie.Title</p>
+                    <p class="text-[11px] text-muted">@(movie.ReleaseYear?.ToString() ?? "—") &middot; &#9733; @movie.VoteAverage.ToString("0.0")</p>
+                </button>
+            }
+        </div>
+    </section>
+}
+
+<section class="mx-auto max-w-6xl px-4 py-6 sm:px-6">
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h2 class="text-base font-semibold text-ink">
+            @(string.IsNullOrWhiteSpace(searchQuery) ? "Featured Catalog" : $"Results for \"{searchQuery}\"")
+        </h2>
+        <div class="inline-flex flex-wrap items-center gap-1 rounded-full bg-tint p-1" role="tablist" aria-label="Sort films">
+            @foreach (var tab in sortTabs)
+            {
+                var active = selectedSort == tab.Value;
+                <button type="button"
+                        role="tab"
+                        aria-selected="@active"
+                        class="min-h-9 rounded-full px-4 py-1.5 text-xs font-medium transition-all cursor-pointer @(active ? "bg-surface text-ink shadow-xs" : "text-muted hover:text-ink")"
+                        @onclick="() => SelectSortAsync(tab.Value)">
+                    @tab.Label
+                </button>
+            }
+        </div>
+    </div>
+
+    @if (isLoading)
+    {
+        <div class="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4">
+            @for (var i = 0; i < 8; i++)
+            {
+                <div class="rounded-2xl bg-surface p-3 shadow-xs animate-pulse">
+                    <div class="aspect-[2/3] w-full rounded-xl bg-tint"></div>
+                    <div class="mt-3 h-4 w-3/4 rounded bg-tint"></div>
+                    <div class="mt-2 h-3 w-1/2 rounded bg-tint"></div>
+                </div>
+            }
+        </div>
+    }
+    else if (movies.Count == 0)
+    {
+        <div class="card py-14 text-center">
+            <p class="text-lg font-semibold text-ink">No films matched your search</p>
+            <p class="mt-1 text-sm text-muted">Try clearing your query or choosing another genre.</p>
+            <button type="button" class="btn-outline mt-5" @onclick="ResetFiltersAsync">Show Popular Films</button>
+        </div>
+    }
+    else
+    {
+        <div class="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4">
+            @foreach (var movie in movies)
+            {
+                var inLibrary = libraryItemsByMovieId.ContainsKey(movie.Id);
+                <article class="browse-card group flex flex-col rounded-2xl border border-line/70 bg-surface p-3 shadow-[0_4px_20px_rgba(0,0,0,0.03)] transition-all hover:-translate-y-0.5 hover:shadow-[0_10px_28px_rgba(0,0,0,0.07)]">
+                    <button type="button"
+                            class="relative aspect-[2/3] w-full overflow-hidden rounded-xl bg-tint text-left cursor-pointer"
+                            @onclick="() => OpenDetailAsync(movie.Id)">
+                        @if (TmdbService.GetPosterUrl(movie.PosterPath) is string posterUrl)
+                        {
+                            <img src="@posterUrl" alt="@movie.Title poster" class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" loading="lazy" />
+                        }
+                        else
+                        {
+                            <div class="flex h-full w-full flex-col justify-between bg-ink p-4 text-white">
+                                <span class="text-[10px] uppercase tracking-widest text-white/60">Moviewraps</span>
+                                <span class="text-base font-bold leading-tight">@movie.Title</span>
+                            </div>
+                        }
+
+                        @if (inLibrary)
+                        {
+                            <span class="saved-badge absolute right-2.5 top-2.5 rounded-full bg-white/95 px-2.5 py-0.5 text-[10px] font-semibold text-ink shadow-xs">
+                                Saved
+                            </span>
+                        }
+                    </button>
+
+                        <div class="mt-3 px-1">
+                            <button type="button"
+                                    class="text-left text-sm font-semibold leading-snug text-ink hover:text-accent cursor-pointer"
+                                    @onclick="() => OpenDetailAsync(movie.Id)">
+                                @movie.Title
+                            </button>
+                            <p class="mt-1 text-xs text-muted">
+                                @(movie.ReleaseYear?.ToString() ?? "—") &middot; &#9733; @movie.VoteAverage.ToString("0.0")
+                            </p>
+                        </div>
+                    </article>
+            }
+        </div>
+    }
+</section>
+
+@if (selectedDetail is not null || isLoadingDetail)
+{
+    <div class="fixed inset-0 z-50 flex items-center justify-center bg-ink/35 backdrop-blur-md p-4 sm:p-6"
+         role="dialog"
+         aria-modal="true"
+         aria-labelledby="detail-title"
+         @onclick="CloseDetail">
+        <div class="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
+            <div class="blob-1 absolute -left-24 -top-24 h-[34rem] w-[34rem] rounded-full blur-3xl transition-all duration-700" style="background: radial-gradient(circle, @modalBlobs[0] 0%, transparent 70%);"></div>
+            <div class="blob-2 absolute right-[-6rem] top-1/4 h-[36rem] w-[36rem] rounded-full blur-3xl transition-all duration-700" style="background: radial-gradient(circle, @modalBlobs[1] 0%, transparent 70%);"></div>
+            <div class="blob-3 absolute bottom-[-6rem] left-1/3 h-[34rem] w-[34rem] rounded-full blur-3xl transition-all duration-700" style="background: radial-gradient(circle, @modalBlobs[2] 0%, transparent 70%);"></div>
+        </div>
+        <div class="modal-enter relative flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-3xl bg-surface shadow-2xl"
+             @onclick:stopPropagation="true">
+            @if (isLoadingDetail)
+            {
+                <div class="flex-1 overflow-y-auto p-6 sm:p-8 animate-pulse">
+                    <div class="grid gap-6 sm:grid-cols-12">
+                        <div class="sm:col-span-4">
+                            <div class="aspect-[2/3] w-full rounded-2xl bg-tint"></div>
+                        </div>
+                        <div class="sm:col-span-8 space-y-4">
+                            <div class="flex items-start justify-between gap-3">
+                                <div class="h-8 w-2/3 rounded-xl bg-tint"></div>
+                                <div class="h-10 w-10 rounded-full bg-tint"></div>
+                            </div>
+                            <div class="h-3 w-1/2 rounded bg-tint"></div>
+                            <div class="flex gap-2">
+                                <div class="h-6 w-16 rounded-full bg-tint"></div>
+                                <div class="h-6 w-20 rounded-full bg-tint"></div>
+                            </div>
+                            <div class="space-y-2 pt-2">
+                                <div class="h-3 w-full rounded bg-tint"></div>
+                                <div class="h-3 w-11/12 rounded bg-tint"></div>
+                                <div class="h-3 w-4/5 rounded bg-tint"></div>
+                            </div>
+                            <div class="flex flex-wrap gap-1.5 pt-2">
+                                <div class="h-6 w-24 rounded-full bg-tint"></div>
+                                <div class="h-6 w-28 rounded-full bg-tint"></div>
+                                <div class="h-6 w-20 rounded-full bg-tint"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+            else if (selectedDetail is not null)
+            {
+                var isWatched = watchedEntriesByMovieId.ContainsKey(selectedDetail.Id);
+                var savedCollectionName = libraryItemsByMovieId.TryGetValue(selectedDetail.Id, out var savedEntry)
+                    ? savedEntry.CollectionName
+                    : null;
+                <div class="flex-1 overflow-y-auto p-6 pb-28 sm:p-8 sm:pb-28">
+                    <div class="grid gap-6 sm:grid-cols-12">
+                        <div class="sm:col-span-4">
+                            <div class="aspect-[2/3] w-full overflow-hidden rounded-2xl bg-tint shadow-md">
+                                @if (TmdbService.GetPosterUrl(selectedDetail.PosterPath) is string detailPoster)
+                                {
+                                    <img src="@detailPoster" alt="@selectedDetail.Title poster" class="h-full w-full object-cover" />
+                                }
+                                else
+                                {
+                                    <div class="flex h-full w-full items-end bg-ink p-4 text-lg font-bold text-white">@selectedDetail.Title</div>
+                                }
+                            </div>
+
+                            <div class="mt-4 flex items-end justify-between px-1">
+                                <div>
+                                    <p class="text-[11px] font-semibold uppercase tracking-wider text-muted">Overall Rating</p>
+                                    <div class="mt-0.5 flex items-baseline gap-1">
+                                        <span class="font-display text-4xl font-bold leading-none tracking-tight text-ink sm:text-5xl">
+                                            @(modalReviews.Count > 0 ? modalReviews.Average(r => r.Rating).ToString("0.0") : "—")
+                                        </span>
+                                        <span class="text-sm font-medium text-muted">/ 5</span>
+                                    </div>
+                                </div>
+                                <span class="pb-1 text-xs text-muted">@modalReviews.Count @(modalReviews.Count == 1 ? "review" : "reviews")</span>
+                            </div>
+
+                            <div class="mt-2.5 rounded-2xl bg-paper p-3.5">
+                                <div class="space-y-1.5" aria-label="1 to 5 star rating distribution">
+                                    @for (var star = 5; star >= 1; star--)
+                                    {
+                                        var count = modalReviews.Count(r => r.Rating == star);
+                                        var pct = modalReviews.Count > 0 ? (count * 100.0 / modalReviews.Count) : 0;
+                                        <div class="flex items-center gap-2 text-[11px]">
+                                            <span class="w-6 shrink-0 text-muted">@star&#9733;</span>
+                                            <div class="h-2 flex-1 overflow-hidden rounded-full bg-tint">
+                                                <div class="h-full rounded-full bg-accent transition-all duration-300" style="width: @pct.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)%"></div>
+                                            </div>
+                                            <span class="w-4 shrink-0 text-right text-muted">@count</span>
+                                        </div>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="sm:col-span-8">
+                            <div class="flex items-start justify-between gap-3">
+                                <h2 id="detail-title" class="text-2xl font-bold leading-tight text-ink sm:text-3xl">
+                                    @selectedDetail.Title
+                                </h2>
+                                <button type="button"
+                                        class="icon-btn h-10 w-10 shrink-0"
+                                        @onclick="CloseDetail"
+                                        aria-label="Close modal"
+                                        title="Close">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                        <path d="M18 6L6 18M6 6l12 12" />
+                                    </svg>
+                                </button>
+                            </div>
+                            <p class="mt-1.5 text-xs text-muted">
+                                @selectedDetail.Director &middot; @(selectedDetail.ReleaseYear?.ToString() ?? "—")
+                                @if (selectedDetail.Runtime is > 0)
+                                {
+                                    <span> &middot; @selectedDetail.Runtime min</span>
+                                }
+                                <span> &middot; &#9733; @selectedDetail.VoteAverage.ToString("0.0")</span>
+                            </p>
+
+                            <div class="mt-3 flex flex-wrap gap-1.5">
+                                @foreach (var g in selectedDetail.Genres)
+                                {
+                                    <span class="badge">@g.Name</span>
+                                }
+                            </div>
+
+                            <p class="mt-4 text-sm leading-relaxed text-ink/90">
+                                @(string.IsNullOrWhiteSpace(selectedDetail.Overview) ? "No synopsis available." : selectedDetail.Overview)
+                            </p>
+
+                            @if (selectedDetail.Credits?.Cast.Count > 0)
+                            {
+                                <div class="mt-4">
+                                    <p class="field-label mb-1">Cast</p>
+                                    <div class="flex flex-wrap gap-1.5">
+                                        @foreach (var c in selectedDetail.Credits.Cast.Take(6))
+                                        {
+                                            <span class="rounded-full bg-paper px-2.5 py-1 text-[11px] text-ink">
+                                                <span class="font-medium">@c.Name</span>
+                                                @if (!string.IsNullOrWhiteSpace(c.Character))
+                                                {
+                                                    <span class="text-muted"> &middot; @c.Character</span>
+                                                }
+                                            </span>
+                                        }
+                                    </div>
+                                </div>
+                            }
+
+                            @{
+                                var trailer = selectedDetail.Videos?.Results
+                                    .FirstOrDefault(v => string.Equals(v.Site, "YouTube", StringComparison.OrdinalIgnoreCase) && string.Equals(v.Type, "Trailer", StringComparison.OrdinalIgnoreCase))
+                                    ?? selectedDetail.Videos?.Results.FirstOrDefault(v => string.Equals(v.Site, "YouTube", StringComparison.OrdinalIgnoreCase));
+                            }
+                            @if (trailer is not null)
+                            {
+                                <div class="mt-5">
+                                    <p class="field-label">Official Trailer</p>
+                                    <a href="@($"https://www.youtube.com/watch?v={trailer.Key}")"
+                                       target="_blank"
+                                       rel="noopener noreferrer"
+                                       class="flex items-center justify-between gap-3 rounded-2xl bg-paper p-3.5 transition-colors hover:bg-tint">
+                                        <div class="flex items-center gap-3 min-w-0">
+                                            <span class="trailer-play-btn flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-ink text-white">
+                                                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                                    <path d="M8 5v14l11-7z" />
+                                                </svg>
+                                            </span>
+                                            <div class="min-w-0">
+                                                <p class="truncate text-xs font-semibold text-ink">@trailer.Name</p>
+                                                <p class="text-[11px] text-muted">Watch trailer on YouTube</p>
+                                            </div>
+                                        </div>
+                                        <span class="text-xs font-medium text-muted shrink-0">&nearr;</span>
+                                    </a>
+                                </div>
+                            }
+
+                            <div class="mt-5">
+                                <div class="flex items-center justify-between">
+                                    <p class="field-label mb-0">Top Comments</p>
+                                    <NavLink href="@($"/reviews/{selectedDetail.Id}")" class="text-[11px] font-medium text-accent hover:underline">
+                                        See all
+                                    </NavLink>
+                                </div>
+                                @if (modalReviews.Count == 0)
+                                {
+                                    <p class="mt-2 rounded-2xl bg-paper px-4 py-3 text-xs text-muted">
+                                        No comments yet for this film.
+                                    </p>
+                                }
+                                else
+                                {
+                                    <ul class="mt-2 space-y-2">
+                                        @foreach (var rev in modalReviews.Take(3))
+                                        {
+                                            <li class="rounded-2xl bg-paper px-4 py-3">
+                                                <div class="flex items-center justify-between gap-2">
+                                                    <span class="text-xs font-semibold text-ink">@rev.UserDisplayName</span>
+                                                    <span class="text-[11px] font-semibold text-accent">&#9733; @rev.Rating/5</span>
+                                                </div>
+                                                <p class="mt-1 line-clamp-2 text-xs text-ink/85">@rev.Comment</p>
+                                            </li>
+                                        }
+                                    </ul>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="pointer-events-none absolute inset-x-0 bottom-5 z-10 flex justify-center px-4">
+                    <div class="pointer-events-auto flex flex-wrap items-center justify-center gap-2.5 rounded-full border border-black/10 bg-white/70 p-2 shadow-[0_12px_36px_rgba(0,0,0,0.14)] backdrop-blur-md">
+                        <button type="button"
+                                class="inline-flex min-h-11 items-center gap-2 rounded-full border border-black/15 bg-white px-4 py-2 text-xs font-medium text-ink transition-colors hover:bg-black/5 cursor-pointer disabled:opacity-50"
+                                disabled="@isMutating"
+                                @onclick="OpenCollectionPrompt">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+                            </svg>
+                            <span>@(savedCollectionName ?? "Add to Collection")</span>
+                        </button>
+
+                        <button type="button"
+                                class="inline-flex min-h-11 items-center gap-2 rounded-full px-4 py-2 text-xs font-medium transition-colors cursor-pointer disabled:opacity-50 @(isWatched ? "bg-ink text-white hover:bg-ink/85" : "border border-black/15 bg-white text-ink hover:bg-black/5")"
+                                disabled="@isMutating"
+                                @onclick="ToggleWatchedAsync">
+                            @if (isWatched)
+                            {
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                                    <path d="M20 6L9 17l-5-5" />
+                                </svg>
+                                <span>Watched</span>
+                            }
+                            else
+                            {
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                    <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z" />
+                                    <circle cx="12" cy="12" r="3" />
+                                </svg>
+                                <span>Mark as Watched</span>
+                            }
+                        </button>
+
+                        <NavLink href="@($"/reviews/{selectedDetail.Id}")"
+                                 class="write-review-btn inline-flex min-h-11 items-center gap-2 rounded-full bg-ink px-5 py-2 text-xs font-semibold text-white transition-colors hover:bg-ink/85">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                <path d="M12 20h9" />
+                                <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                            </svg>
+                            <span>Write a Review</span>
+                        </NavLink>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+}
+
+@if (showCollectionPrompt && selectedDetail is not null)
+{
+    var isSaved = libraryItemsByMovieId.ContainsKey(selectedDetail.Id);
+    <div class="fixed inset-0 z-[60] flex items-center justify-center bg-ink/45 backdrop-blur-md p-4"
+         role="dialog"
+         aria-modal="true"
+         aria-labelledby="collection-prompt-title"
+         @onclick="() => showCollectionPrompt = false">
+        <div class="w-full max-w-sm rounded-3xl bg-surface p-6 shadow-2xl"
+             @onclick:stopPropagation="true">
+            <div class="flex items-center justify-between">
+                <h3 id="collection-prompt-title" class="text-base font-bold text-ink">Choose Collection</h3>
+                <button type="button"
+                        class="icon-btn h-9 w-9"
+                        @onclick="() => showCollectionPrompt = false"
+                        aria-label="Close collection prompt">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <path d="M18 6L6 18M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+            <p class="mt-1 text-xs text-muted">Select a collection for <span class="font-medium text-ink">@selectedDetail.Title</span></p>
+
+            <div class="mt-4 max-h-52 space-y-2 overflow-y-auto pr-1">
+                @foreach (var col in collectionOptions)
+                {
+                    var isSelected = selectedCollection == col;
+                    <button type="button"
+                            class="flex w-full items-center justify-between rounded-2xl px-4 py-3 text-left text-sm font-medium transition-colors cursor-pointer @(isSelected ? "bg-ink text-white" : "bg-paper text-ink hover:bg-tint")"
+                            @onclick="() => selectedCollection = col">
+                        <span>@col</span>
+                        @if (isSelected)
+                        {
+                            <span class="text-xs">&#10003;</span>
+                        }
+                    </button>
+                }
+            </div>
+
+            <form class="mt-3 flex items-center gap-2" @onsubmit="CreateCollectionFolder" @onsubmit:preventDefault>
+                <label for="new-collection-name" class="sr-only">New collection name</label>
+                <input id="new-collection-name"
+                       type="text"
+                       maxlength="40"
+                       class="field min-h-10 flex-1 rounded-full py-1.5 text-xs"
+                       placeholder="New folder name..."
+                       @bind="newCollectionName" />
+                <button type="submit" class="btn-outline min-h-10 px-4 py-1.5 text-xs shrink-0">
+                    + Add
+                </button>
+            </form>
+
+            <div class="mt-5 flex flex-col gap-2">
+                <button type="button"
+                        class="btn w-full text-xs"
+                        disabled="@isMutating"
+                        @onclick="SaveSelectedCollectionAsync">
+                    @(isMutating ? "Saving..." : "Save")
+                </button>
+
+                @if (isSaved)
+                {
+                    <button type="button"
+                            class="btn-outline w-full text-xs"
+                            disabled="@isMutating"
+                            @onclick="RemoveFromCollectionAsync">
+                        Remove from Collection
+                    </button>
+                }
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private record SortTab(string Label, string Value);
+    private readonly SortTab[] sortTabs =
+    [
+        new("Popular", "popularity.desc"),
+        new("Top Rated", "vote_average.desc"),
+        new("Newest", "primary_release_date.desc"),
+        new("A–Z", "original_title.asc")
+    ];
+
+    private List<TmdbGenre> genres = new();
+    private List<TmdbMovieSummary> movies = new();
+    private List<TmdbMovieSummary> recommendedMovies = new();
+    private Dictionary<int, UserLibraryItem> libraryItemsByMovieId = new();
+    private Dictionary<int, HistoryEntry> watchedEntriesByMovieId = new();
+
+    private string searchQuery = string.Empty;
+    private int selectedGenreId;
+    private int selectedDecade;
+    private string selectedSort = "popularity.desc";
+    private bool isLoading = true;
+
+    private TmdbMovieDetail? featuredMovie;
+    private bool isUserFeatured;
+    private string[] pageBlobs = ["rgba(37,99,235,0.28)", "rgba(20,21,24,0.22)", "rgba(107,114,128,0.25)"];
+
+    private readonly List<string> collectionOptions = ["Favorites", "Watchlist", "Watched", "Rewatchables"];
+    private string newCollectionName = string.Empty;
+    private TmdbMovieDetail? selectedDetail;
+    private List<MovieReview> modalReviews = new();
+    private bool isLoadingDetail;
+    private bool isMutating;
+    private bool showCollectionPrompt;
+    private string selectedCollection = "Favorites";
+    private string[] modalBlobs = ["rgba(37,99,235,0.28)", "rgba(20,21,24,0.22)", "rgba(107,114,128,0.25)"];
+    private string? detailFeedback;
+
+    protected override async Task OnInitializedAsync()
+    {
+        genres = await Tmdb.GetGenresAsync();
+
+        int featuredId = 324857; // Default Spider-Man: Into the Spider-Verse when signed out
+
+        if (AuthState.IsAuthenticated && AuthState.CurrentUser is not null)
+        {
+            selectedSort = AuthState.CurrentUser.DefaultSort;
+            var libTask = Supabase.GetLibraryAsync(AuthState.CurrentUser.Id);
+            var histTask = Supabase.GetHistoryAsync(AuthState.CurrentUser.Id);
+            var revTask = Supabase.GetAllReviewsAsync();
+            await Task.WhenAll(libTask, histTask, revTask);
+
+            libraryItemsByMovieId = libTask.Result.ToDictionary(x => x.TmdbMovieId, x => x);
+            foreach (var colName in libTask.Result.Select(x => x.CollectionName).Where(c => !string.IsNullOrWhiteSpace(c)))
+            {
+                if (!collectionOptions.Contains(colName, StringComparer.OrdinalIgnoreCase))
+                    collectionOptions.Add(colName);
+            }
+            watchedEntriesByMovieId = histTask.Result
+                .GroupBy(x => x.TmdbMovieId)
+                .ToDictionary(g => g.Key, g => g.First());
+
+            var latestUserReview = revTask.Result
+                .Where(r => r.UserId == AuthState.CurrentUser.Id)
+                .OrderByDescending(r => r.CreatedAt)
+                .FirstOrDefault();
+
+            if (latestUserReview is not null)
+            {
+                featuredId = latestUserReview.TmdbMovieId;
+                isUserFeatured = true;
+            }
+
+            if (AuthState.CurrentUser.PreferredGenreIds.Count > 0)
+            {
+                var csv = string.Join("|", AuthState.CurrentUser.PreferredGenreIds);
+                recommendedMovies = await Tmdb.DiscoverMoviesAsync(sortBy: "vote_average.desc", withGenresCsv: csv);
+            }
+        }
+
+        featuredMovie = await Tmdb.GetMovieDetailAsync(featuredId);
+        await ApplyFiltersAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && featuredMovie?.PosterPath is not null && TmdbService.GetPosterUrl(featuredMovie.PosterPath, "w185") is string posterUrl)
+        {
+            pageBlobs = await JS.InvokeAsync<string[]>("kinoColor.getTopThreeColors", posterUrl);
+            StateHasChanged();
+        }
+    }
+
+    private async Task SelectSortAsync(string sortValue)
+    {
+        selectedSort = sortValue;
+        await ApplyFiltersAsync();
+    }
+
+    private async Task ApplyFiltersAsync()
+    {
+        isLoading = true;
+        if (!string.IsNullOrWhiteSpace(searchQuery))
+        {
+            movies = await Tmdb.SearchMoviesAsync(searchQuery);
+            if (selectedGenreId > 0)
+                movies = movies.Where(m => m.GenreIds.Contains(selectedGenreId)).ToList();
+            if (selectedDecade > 0)
+                movies = movies.Where(m => m.ReleaseYear >= selectedDecade && m.ReleaseYear <= selectedDecade + 9).ToList();
+            movies = selectedSort switch
+            {
+                "vote_average.desc" => movies.OrderByDescending(m => m.VoteAverage).ToList(),
+                "primary_release_date.desc" => movies.OrderByDescending(m => m.ReleaseDate).ToList(),
+                "original_title.asc" => movies.OrderBy(m => m.Title).ToList(),
+                _ => movies.OrderByDescending(m => m.Popularity).ToList()
+            };
+        }
+        else
+        {
+            movies = await Tmdb.DiscoverMoviesAsync(
+                genreId: selectedGenreId > 0 ? selectedGenreId : null,
+                decade: selectedDecade > 0 ? selectedDecade : null,
+                sortBy: selectedSort);
+        }
+        isLoading = false;
+    }
+
+    private async Task ResetFiltersAsync()
+    {
+        searchQuery = string.Empty;
+        selectedGenreId = 0;
+        selectedDecade = 0;
+        selectedSort = AuthState.CurrentUser?.DefaultSort ?? "popularity.desc";
+        await ApplyFiltersAsync();
+    }
+
+    private async Task OpenDetailAsync(int tmdbId)
+    {
+        isLoadingDetail = true;
+        detailFeedback = null;
+        selectedDetail = null;
+        modalReviews = new();
+
+        var detailTask = Tmdb.GetMovieDetailAsync(tmdbId);
+        var reviewsTask = Supabase.GetReviewsForMovieAsync(tmdbId);
+        await Task.WhenAll(detailTask, reviewsTask);
+
+        selectedDetail = detailTask.Result;
+        modalReviews = reviewsTask.Result;
+        isLoadingDetail = false;
+
+        if (selectedDetail?.PosterPath is not null && TmdbService.GetPosterUrl(selectedDetail.PosterPath, "w185") is string posterUrl)
+        {
+            modalBlobs = await JS.InvokeAsync<string[]>("kinoColor.getTopThreeColors", posterUrl);
+        }
+    }
+
+    private void CloseDetail()
+    {
+        showCollectionPrompt = false;
+        selectedDetail = null;
+        detailFeedback = null;
+    }
+
+    private void CreateCollectionFolder()
+    {
+        var trimmed = newCollectionName.Trim();
+        if (string.IsNullOrWhiteSpace(trimmed)) return;
+
+        var existing = collectionOptions.FirstOrDefault(c => string.Equals(c, trimmed, StringComparison.OrdinalIgnoreCase));
+        if (existing is not null)
+        {
+            selectedCollection = existing;
+        }
+        else
+        {
+            collectionOptions.Add(trimmed);
+            selectedCollection = trimmed;
+        }
+        newCollectionName = string.Empty;
+    }
+
+    private void OpenCollectionPrompt()
+    {
+        if (!AuthState.IsAuthenticated || AuthState.CurrentUser is null)
+        {
+            Nav.NavigateTo("/login");
+            return;
+        }
+        if (selectedDetail is not null && libraryItemsByMovieId.TryGetValue(selectedDetail.Id, out var existing))
+        {
+            selectedCollection = existing.CollectionName;
+        }
+        showCollectionPrompt = true;
+    }
+
+    private async Task SaveSelectedCollectionAsync()
+    {
+        if (selectedDetail is null || AuthState.CurrentUser is null) return;
+
+        isMutating = true;
+        var genresText = string.Join(", ", selectedDetail.Genres.Select(g => g.Name));
+        var saved = await Supabase.UpsertLibraryItemAsync(
+            AuthState.CurrentUser.Id,
+            selectedDetail.Id,
+            selectedDetail.Title,
+            selectedDetail.PosterPath,
+            genresText,
+            selectedDetail.ReleaseYear,
+            selectedDetail.VoteAverage,
+            selectedCollection);
+
+        isMutating = false;
+        showCollectionPrompt = false;
+
+        if (saved is not null)
+        {
+            libraryItemsByMovieId[selectedDetail.Id] = saved;
+            detailFeedback = $"Saved \"{selectedDetail.Title}\" to {selectedCollection}.";
+        }
+        else
+        {
+            detailFeedback = "Could not save to Supabase.";
+        }
+    }
+
+    private async Task RemoveFromCollectionAsync()
+    {
+        if (selectedDetail is null || !libraryItemsByMovieId.TryGetValue(selectedDetail.Id, out var existing))
+            return;
+
+        isMutating = true;
+        var deleted = await Supabase.DeleteLibraryItemAsync(existing.Id);
+        isMutating = false;
+        showCollectionPrompt = false;
+
+        if (deleted)
+        {
+            libraryItemsByMovieId.Remove(selectedDetail.Id);
+            detailFeedback = $"Removed \"{selectedDetail.Title}\" from your library.";
+        }
+        else
+        {
+            detailFeedback = "Could not remove from Supabase.";
+        }
+    }
+
+    private async Task ToggleWatchedAsync()
+    {
+        if (selectedDetail is null) return;
+        if (!AuthState.IsAuthenticated || AuthState.CurrentUser is null)
+        {
+            Nav.NavigateTo("/login");
+            return;
+        }
+
+        isMutating = true;
+        if (watchedEntriesByMovieId.TryGetValue(selectedDetail.Id, out var existing))
+        {
+            if (await Supabase.DeleteHistoryEntryAsync(existing.Id))
+            {
+                watchedEntriesByMovieId.Remove(selectedDetail.Id);
+            }
+        }
+        else
+        {
+            var entry = await Supabase.AddHistoryEntryAsync(
+                AuthState.CurrentUser.Id,
+                selectedDetail.Id,
+                selectedDetail.Title,
+                selectedDetail.PosterPath,
+                $"Directed by {selectedDetail.Director}");
+
+            if (entry is not null)
+            {
+                watchedEntriesByMovieId[selectedDetail.Id] = entry;
+            }
+        }
+        isMutating = false;
+    }
+}
