@@ -1,0 +1,394 @@
+@page "/reviews"
+@page "/reviews/{TmdbMovieId:int?}"
+@rendermode InteractiveServer
+@inject SupabaseService Supabase
+@inject TmdbService Tmdb
+@inject AuthStateService AuthState
+@inject IJSRuntime JS
+
+<PageTitle>Reviews — Moviewrap</PageTitle>
+
+@if (selectedDetail is not null)
+{
+    <div class="pointer-events-none fixed inset-0 -z-10 overflow-hidden" aria-hidden="true">
+        <div class="blob-1 absolute -left-24 -top-24 h-[34rem] w-[34rem] rounded-full blur-3xl transition-all duration-700" style="background: radial-gradient(circle, @bgBlobs[0] 0%, transparent 70%);"></div>
+        <div class="blob-2 absolute right-[-6rem] top-1/4 h-[36rem] w-[36rem] rounded-full blur-3xl transition-all duration-700" style="background: radial-gradient(circle, @bgBlobs[1] 0%, transparent 70%);"></div>
+        <div class="blob-3 absolute bottom-[-6rem] left-1/3 h-[34rem] w-[34rem] rounded-full blur-3xl transition-all duration-700" style="background: radial-gradient(circle, @bgBlobs[2] 0%, transparent 70%);"></div>
+        <div class="absolute inset-0 bg-paper/40 backdrop-blur-md"></div>
+    </div>
+}
+
+<section class="pt-10 pb-6">
+    <div class="mx-auto max-w-6xl px-4 sm:px-6">
+        <h1 class="text-2xl font-bold tracking-tight text-ink sm:text-3xl">Reviews &amp; Ratings</h1>
+        <p class="mt-1 text-sm text-muted">Slide through your watched films, tap one to inspect its rating breakdown, and write a review.</p>
+
+        <div class="mt-6 mb-2">
+            <h2 class="text-ink-force text-sm font-semibold text-ink">
+                @(AuthState.IsAuthenticated ? "Your Watched Films" : "Featured Films")
+            </h2>
+        </div>
+    </div>
+
+    @if (isLoading)
+    {
+        <div class="flex w-full gap-6 overflow-hidden px-[32vw] py-6 sm:px-[40vw] animate-pulse">
+            @for (var i = 0; i < 4; i++)
+            {
+                <div class="w-[194px] shrink-0 sm:w-[226px]">
+                    <div class="aspect-[2/3] w-full rounded-2xl bg-tint"></div>
+                </div>
+            }
+        </div>
+    }
+    else if (movieOptions.Count == 0)
+    {
+        <div class="mx-auto max-w-6xl px-4 sm:px-6">
+            <div class="card py-10 text-center">
+                <p class="text-sm font-medium text-ink">No watched films yet</p>
+                <p class="mt-1 text-xs text-muted">Mark a film as watched in Browse to review it here.</p>
+                <NavLink href="/" class="btn-outline mt-4 text-xs">Browse Films</NavLink>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div @ref="carouselRef"
+             data-watched-carousel
+             class="no-scrollbar flex w-full snap-x snap-mandatory gap-6 overflow-x-auto px-[32vw] py-6 sm:px-[40vw]">
+            @foreach (var opt in movieOptions)
+            {
+                var isSelected = opt.Id == selectedMovieId;
+                <button type="button"
+                        data-movie-id="@opt.Id"
+                        class="carousel-card group flex w-[194px] shrink-0 snap-center flex-col items-center text-center cursor-pointer sm:w-[226px]"
+                        @onclick="() => SelectFromCarouselAsync(opt.Id)">
+                    <div class="carousel-poster relative aspect-[2/3] w-full overflow-hidden rounded-2xl bg-tint shadow-[0_6px_18px_rgba(0,0,0,0.08)] @(isSelected ? "ring-2 ring-ink ring-offset-2 ring-offset-paper" : "")">
+                        @if (TmdbService.GetPosterUrl(opt.PosterPath) is string posterUrl)
+                        {
+                            <img src="@posterUrl" alt="@opt.Title" class="h-full w-full object-cover" loading="lazy" />
+                        }
+                        else
+                        {
+                            <div class="flex h-full w-full items-end bg-ink p-3 text-left text-xs font-bold text-white">@opt.Title</div>
+                        }
+                    </div>
+                    <span class="carousel-title mt-3 line-clamp-2 text-xs font-semibold text-ink">
+                        @opt.Title
+                    </span>
+                </button>
+            }
+        </div>
+    }
+</section>
+
+<section class="mx-auto max-w-6xl px-4 pb-10 sm:px-6">
+    <div class="mt-2 grid gap-6 lg:grid-cols-12">
+        <div class="lg:col-span-5 space-y-6">
+            @if (selectedDetail is not null)
+            {
+                <div class="card flex gap-4">
+                    @if (TmdbService.GetPosterUrl(selectedDetail.PosterPath, "w185") is string posterUrl)
+                    {
+                        <img src="@posterUrl" alt="@selectedDetail.Title" class="h-28 w-20 shrink-0 rounded-xl object-cover shadow-xs" />
+                    }
+                    <div class="min-w-0">
+                        <h2 class="text-ink-force text-lg font-semibold leading-snug text-ink">@selectedDetail.Title</h2>
+                        <p class="mt-1 text-xs text-muted">
+                            @(selectedDetail.ReleaseYear?.ToString() ?? "—") &middot; @selectedDetail.Director
+                        </p>
+                        <p class="mt-2 line-clamp-3 text-xs text-muted">@selectedDetail.Overview</p>
+                    </div>
+                </div>
+            }
+
+            <div class="card">
+                <div class="flex items-baseline justify-between border-b border-line pb-3">
+                    <div>
+                        <p class="field-label mb-0">Community Average</p>
+                        <p class="mt-1 text-3xl font-bold text-ink">
+                            @(movieReviews.Count > 0 ? movieAverage.ToString("0.00") : "—")
+                            <span class="text-sm font-normal text-muted">/ 5.0</span>
+                        </p>
+                    </div>
+                    <span class="badge">@movieReviews.Count @(movieReviews.Count == 1 ? "review" : "reviews")</span>
+                </div>
+
+                <div class="mt-4 space-y-2.5" aria-label="1 to 5 star rating distribution">
+                    @for (var star = 5; star >= 1; star--)
+                    {
+                        var count = starCounts[star];
+                        var pct = movieReviews.Count > 0 ? (count * 100.0 / movieReviews.Count) : 0;
+                        <div class="flex items-center gap-3 text-xs">
+                            <span class="w-10 shrink-0 font-medium text-ink">@star &#9733;</span>
+                            <div class="h-3 flex-1 overflow-hidden rounded-full bg-tint">
+                                <div class="h-full rounded-full bg-accent transition-all duration-300" style="width: @pct.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)%"></div>
+                            </div>
+                            <span class="w-6 shrink-0 text-right text-muted">@count</span>
+                        </div>
+                    }
+                </div>
+            </div>
+
+            <div class="card">
+                <p class="field-label">Write a Review</p>
+
+                @if (!AuthState.IsAuthenticated || AuthState.CurrentUser is null)
+                {
+                    <p class="mt-2 text-sm text-muted">Sign in to submit a rating and review.</p>
+                    <NavLink href="/login" class="btn mt-4 w-full">Sign In</NavLink>
+                }
+                else
+                {
+                    @if (!string.IsNullOrEmpty(submitSuccess))
+                    {
+                        <div class="mb-4 rounded-xl bg-tint px-3.5 py-2.5 text-xs font-medium text-ink" role="status">@submitSuccess</div>
+                    }
+                    @if (!string.IsNullOrEmpty(submitError))
+                    {
+                        <div class="mb-4 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700" role="alert">@submitError</div>
+                    }
+
+                    <EditForm Model="reviewForm" OnValidSubmit="SubmitReviewAsync" FormName="ReviewForm">
+                        <DataAnnotationsValidator />
+                        <div class="space-y-4">
+                            <div>
+                                <span class="field-label">Rating</span>
+                                <div class="flex gap-1.5" role="radiogroup" aria-label="Star rating">
+                                    @for (var s = 1; s <= 5; s++)
+                                    {
+                                        var starVal = s;
+                                        var active = reviewForm.Rating >= starVal;
+                                        <button type="button"
+                                                class="h-11 w-11 rounded-full border text-base transition-all cursor-pointer @(active ? "border-accent bg-accent text-white shadow-xs" : "border-line bg-paper text-muted hover:border-ink/40")"
+                                                @onclick="() => reviewForm.Rating = starVal"
+                                                aria-label="@starVal stars">
+                                            &#9733;
+                                        </button>
+                                    }
+                                </div>
+                                <ValidationMessage For="() => reviewForm.Rating" />
+                            </div>
+
+                            <div>
+                                <label for="review-comment" class="field-label">Your Review</label>
+                                <InputTextArea id="review-comment" @bind-Value="reviewForm.Comment" rows="4" class="field" placeholder="Share your thoughts on direction, pacing, or cinematography..." />
+                                <ValidationMessage For="() => reviewForm.Comment" />
+                            </div>
+
+                            <button type="submit" class="btn w-full" disabled="@isSubmitting">
+                                @(isSubmitting ? "Publishing..." : "Publish Review")
+                            </button>
+                        </div>
+                    </EditForm>
+                }
+            </div>
+        </div>
+
+        <div class="lg:col-span-7 space-y-6">
+            <div class="card">
+                <div class="flex items-baseline justify-between border-b border-line pb-3">
+                    <h2 class="text-base font-semibold text-ink">Community Reviews</h2>
+                    <span class="text-xs text-muted">@movieReviews.Count entries</span>
+                </div>
+
+                @if (movieReviews.Count == 0)
+                {
+                    <p class="py-10 text-center text-sm text-muted">
+                        No reviews yet for this film. Be the first to share your thoughts.
+                    </p>
+                }
+                else
+                {
+                    <ul class="divide-y divide-line">
+                        @foreach (var rev in movieReviews)
+                        {
+                            <li class="py-4">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-sm font-semibold text-ink">@rev.UserDisplayName</span>
+                                    <span class="rounded-full bg-tint px-2.5 py-0.5 text-xs font-semibold text-ink">
+                                        &#9733; @rev.Rating / 5
+                                    </span>
+                                </div>
+                                <p class="mt-2 text-sm leading-relaxed text-ink/90">@rev.Comment</p>
+                                <p class="mt-1.5 text-xs text-muted">
+                                    @rev.CreatedAt.ToLocalTime().ToString("MMM dd, yyyy")
+                                </p>
+                            </li>
+                        }
+                    </ul>
+                }
+            </div>
+        </div>
+    </div>
+</section>
+
+@code {
+    [Parameter] public int? TmdbMovieId { get; set; }
+
+    private record MovieOption(int Id, string Title, string? PosterPath);
+    private record CatalogRatingRow(int MovieId, string Title, double Average, int Count);
+
+    private ElementReference carouselRef;
+    private bool carouselInitialized;
+    private bool hasRendered;
+    private bool isLoading = true;
+
+    private List<MovieOption> movieOptions = new();
+    private int selectedMovieId;
+    private TmdbMovieDetail? selectedDetail;
+    private string[] bgBlobs = ["rgba(37,99,235,0.22)", "rgba(20,21,24,0.16)", "rgba(107,114,128,0.18)"];
+
+    private List<MovieReview> allReviews = new();
+    private List<MovieReview> movieReviews = new();
+    private List<CatalogRatingRow> catalogAverages = new();
+    private Dictionary<int, int> starCounts = new() { [1] = 0, [2] = 0, [3] = 0, [4] = 0, [5] = 0 };
+    private double movieAverage;
+
+    private ReviewForm reviewForm = new();
+    private bool isSubmitting;
+    private string? submitSuccess;
+    private string? submitError;
+
+    protected override async Task OnInitializedAsync()
+    {
+        allReviews = await Supabase.GetAllReviewsAsync();
+
+        var dict = new Dictionary<int, MovieOption>();
+
+        if (AuthState.IsAuthenticated && AuthState.CurrentUser is not null)
+        {
+            var history = await Supabase.GetHistoryAsync(AuthState.CurrentUser.Id);
+            foreach (var h in history)
+            {
+                dict.TryAdd(h.TmdbMovieId, new MovieOption(h.TmdbMovieId, h.Title, h.PosterPath));
+            }
+        }
+        else
+        {
+            var popular = await Tmdb.GetPopularMoviesAsync();
+            foreach (var p in popular.Take(10))
+            {
+                dict.TryAdd(p.Id, new MovieOption(p.Id, p.Title, p.PosterPath));
+            }
+        }
+
+        if (TmdbMovieId.HasValue && !dict.ContainsKey(TmdbMovieId.Value))
+        {
+            var detail = await Tmdb.GetMovieDetailAsync(TmdbMovieId.Value);
+            if (detail is not null)
+                dict.TryAdd(detail.Id, new MovieOption(detail.Id, detail.Title, detail.PosterPath));
+        }
+
+        movieOptions = dict.Values.ToList();
+        selectedMovieId = TmdbMovieId ?? movieOptions.FirstOrDefault()?.Id ?? 335984;
+
+        ComputeCatalogChart();
+        await LoadSelectedMovieAsync();
+        isLoading = false;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            hasRendered = true;
+            await UpdateBackgroundBlobsAsync();
+            StateHasChanged();
+        }
+        if (!carouselInitialized && movieOptions.Count > 0)
+        {
+            carouselInitialized = true;
+            await JS.InvokeVoidAsync("kinoCarousel.init", carouselRef);
+        }
+    }
+
+    private async Task SelectFromCarouselAsync(int movieId)
+    {
+        selectedMovieId = movieId;
+        await JS.InvokeVoidAsync("kinoCarousel.scrollToId", carouselRef, movieId);
+        await LoadSelectedMovieAsync();
+    }
+
+    private async Task LoadSelectedMovieAsync()
+    {
+        submitSuccess = null;
+        submitError = null;
+        selectedDetail = await Tmdb.GetMovieDetailAsync(selectedMovieId);
+        movieReviews = await Supabase.GetReviewsForMovieAsync(selectedMovieId);
+        RecomputeMovieStats();
+
+        if (hasRendered)
+        {
+            await UpdateBackgroundBlobsAsync();
+        }
+    }
+
+    private async Task UpdateBackgroundBlobsAsync()
+    {
+        if (selectedDetail?.PosterPath is not null && TmdbService.GetPosterUrl(selectedDetail.PosterPath, "w185") is string posterUrl)
+        {
+            bgBlobs = await JS.InvokeAsync<string[]>("kinoColor.getTopThreeColors", posterUrl);
+        }
+    }
+
+    private void RecomputeMovieStats()
+    {
+        for (var i = 1; i <= 5; i++) starCounts[i] = 0;
+        foreach (var r in movieReviews)
+        {
+            if (r.Rating is >= 1 and <= 5)
+                starCounts[r.Rating]++;
+        }
+        movieAverage = movieReviews.Count > 0 ? movieReviews.Average(r => r.Rating) : 0;
+    }
+
+    private void ComputeCatalogChart()
+    {
+        catalogAverages = allReviews
+            .GroupBy(r => new { r.TmdbMovieId, r.MovieTitle })
+            .Select(g => new CatalogRatingRow(
+                g.Key.TmdbMovieId,
+                g.Key.MovieTitle,
+                g.Average(x => x.Rating),
+                g.Count()))
+            .OrderByDescending(x => x.Average)
+            .Take(8)
+            .ToList();
+    }
+
+    private async Task SubmitReviewAsync()
+    {
+        if (AuthState.CurrentUser is null) return;
+        isSubmitting = true;
+        submitSuccess = null;
+        submitError = null;
+
+        var title = selectedDetail?.Title
+            ?? movieOptions.FirstOrDefault(o => o.Id == selectedMovieId)?.Title
+            ?? $"Film #{selectedMovieId}";
+
+        var created = await Supabase.AddReviewAsync(
+            AuthState.CurrentUser.Id,
+            AuthState.CurrentUser.DisplayName,
+            selectedMovieId,
+            title,
+            reviewForm.Rating,
+            reviewForm.Comment);
+
+        isSubmitting = false;
+
+        if (created is null)
+        {
+            submitError = "Could not save review to Supabase.";
+            return;
+        }
+
+        reviewForm = new ReviewForm();
+        allReviews = await Supabase.GetAllReviewsAsync();
+        movieReviews = await Supabase.GetReviewsForMovieAsync(selectedMovieId);
+        RecomputeMovieStats();
+        ComputeCatalogChart();
+        submitSuccess = "Your review has been published.";
+    }
+}
